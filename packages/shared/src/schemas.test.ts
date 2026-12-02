@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	campaignNameSchema,
+	changeRoleRequestSchema,
 	clientLogBatchSchema,
 	correlationIdOrNew,
 	correlationIdSchema,
@@ -115,6 +116,11 @@ describe("campaigns", () => {
 		["x".repeat(81), false],
 	])("name %p is valid: %p", (name, valid) => {
 		expect(campaignNameSchema.safeParse(name).success).toBe(valid);
+	});
+
+	test("roles are dm or player", () => {
+		expect(changeRoleRequestSchema.safeParse({ role: "dm" }).success).toBe(true);
+		expect(changeRoleRequestSchema.safeParse({ role: "owner" }).success).toBe(false);
 	});
 
 	test("settings changes need at least one field", () => {

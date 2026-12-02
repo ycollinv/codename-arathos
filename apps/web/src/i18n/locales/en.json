@@ -65,6 +65,12 @@
 			"invalid": "That file isn't a valid backup. Nothing was changed.",
 			"too_new": "That backup comes from a newer version of Arathos. Update first. Nothing was changed.",
 			"session_live": "A live session is running. End it before restoring."
+		},
+		"campaign": {
+			"already_member": "That account is already a member.",
+			"last_dm": "A campaign needs at least one DM.",
+			"cannot_change_own_role": "You can't change your own role.",
+			"cannot_remove_self": "You can't remove yourself from a campaign."
 		}
 	},
 	"nav": {
@@ -222,5 +228,24 @@
 		"hidden": "Hidden",
 		"save": "Save settings",
 		"saved": "Settings saved."
+	},
+	"campaign": {
+		"yourRole": "You are: {{role}}",
+		"settings": "Campaign settings",
+		"members": "Members",
+		"makeDm": "Make {{username}} a DM",
+		"makePlayer": "Make {{username}} a player",
+		"demoteTitle": "Make {{username}} a player?",
+		"demoteBody": "{{username}} will lose DM access: hidden content of this campaign and its settings.",
+		"demote": "Make player",
+		"removeMember": "Remove {{username}}",
+		"removeTitle": "Remove {{username}}?",
+		"removeBody": "{{username}} loses access to this campaign and its pages at once, including pages they wrote. Their pages stay.",
+		"remove": "Remove",
+		"addMember": "Add a member",
+		"findAccount": "Find an account by username",
+		"noAccounts": "No matching accounts.",
+		"results": "Matching accounts",
+		"add": "Add {{username}}"
 	}
 }

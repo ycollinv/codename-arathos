@@ -3,6 +3,7 @@ import { LOG_RETENTION_DAYS } from "@arathos/shared";
 import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
+import { MemberService } from "./campaigns/members.ts";
 import { CampaignService } from "./campaigns/service.ts";
 import type { Config } from "./config.ts";
 import { type Db, openDatabase } from "./db/client.ts";
@@ -53,6 +54,7 @@ export async function startServer(
 		}
 	}
 	const limiters = createRateLimiters();
+	const campaigns = new CampaignService({ db, logger });
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
@@ -73,7 +75,8 @@ export async function startServer(
 		trustProxy: config.trustProxy,
 		db,
 		users: new UserAdmin({ db, logger }),
-		campaigns: new CampaignService({ db, logger }),
+		campaigns,
+		members: new MemberService({ db, logger, campaigns }),
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.

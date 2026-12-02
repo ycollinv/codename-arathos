@@ -42,3 +42,25 @@ export const updateCampaignSettingsRequestSchema = z
 	.partial()
 	.refine((body) => Object.keys(body).length > 0, { message: "nothing to change" });
 export type UpdateCampaignSettingsRequest = z.infer<typeof updateCampaignSettingsRequestSchema>;
+
+/** A campaign member as every member sees them (story E3.5). */
+export const memberSchema = z.object({
+	userId: z.string(),
+	username: z.string(),
+	role: roleSchema,
+});
+export type Member = z.infer<typeof memberSchema>;
+
+export const listMembersResponseSchema = z.object({ members: z.array(memberSchema) });
+export type ListMembersResponse = z.infer<typeof listMembersResponseSchema>;
+
+/** Up to this many accounts answer a member search (ADR 0018). */
+export const MEMBER_SEARCH_LIMIT = 10;
+
+export const accountSearchResponseSchema = z.object({
+	accounts: z.array(z.object({ userId: z.string(), username: z.string() })),
+});
+export type AccountSearchResponse = z.infer<typeof accountSearchResponseSchema>;
+
+export const addMemberRequestSchema = z.object({ userId: z.string().min(1) });
+export const changeRoleRequestSchema = z.object({ role: roleSchema });

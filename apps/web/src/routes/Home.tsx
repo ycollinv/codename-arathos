@@ -59,8 +59,10 @@ export function Home() {
 				<ul>
 					{campaigns.data.map((campaign) => (
 						<li key={campaign.id}>
-							{campaign.name} ({t(`roles.${campaign.role}`)})
-							{campaign.live && <> · {t("home.live")}</>}
+							<Link to="/campaigns/$campaignId" params={{ campaignId: campaign.id }}>
+								{campaign.name}
+							</Link>{" "}
+							({t(`roles.${campaign.role}`)}){campaign.live && <> · {t("home.live")}</>}
 							{campaign.role === "dm" && (
 								<>
 									{" "}
