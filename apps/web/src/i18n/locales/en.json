@@ -89,6 +89,10 @@
 			"home_not_allowed": "Choose one of the page's campaigns that you belong to.",
 			"share_not_allowed": "You can share only with members of the page's campaigns.",
 			"header_follows_page": "The header section follows its page and can't be hidden separately."
+		},
+		"section": {
+			"locked": "Someone else is editing this section.",
+			"not_locked": "You are no longer editing this section. Your text is kept as a draft."
 		}
 	},
 	"nav": {
@@ -318,7 +322,14 @@
 		"save": "Save",
 		"backlinks": "Linked from",
 		"noBacklinks": "No pages link here yet.",
-		"notCreated": "(not created yet)"
+		"notCreated": "(not created yet)",
+		"beingEdited": "Being edited by {{username}}",
+		"draftResumed": "Resumed your unsaved draft.",
+		"discardDraft": "Discard draft",
+		"forceUnlockFor": "Release the lock on {{name}}",
+		"forceUnlockTitle": "Release {{username}}'s lock?",
+		"forceUnlockBody": "{{username}} stops editing at once. Their unsaved text is kept as their private draft.",
+		"forceUnlock": "Release lock"
 	},
 	"newPage": {
 		"title": "Create “{{title}}”?",

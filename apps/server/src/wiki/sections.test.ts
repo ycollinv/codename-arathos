@@ -50,7 +50,13 @@ describe("adding and editing sections (E5.4, E5.5)", () => {
 		expect((await view("playerA2", page)).sections).toHaveLength(1);
 		const mine = (await view("playerA", page)).sections[1];
 		expect(mine).toMatchObject({ title: "Gossip", markdown: "**Loud**", version: 1 });
-		expect(mine?.rights).toEqual({ manage: true, moveHome: true, edit: true, reorder: true });
+		expect(mine?.rights).toEqual({
+			manage: true,
+			moveHome: true,
+			edit: true,
+			reorder: true,
+			forceUnlock: false,
+		});
 		expect(JSON.stringify(t.out.lines)).not.toContain("Loud");
 	});
 
@@ -82,7 +88,13 @@ describe("adding and editing sections (E5.4, E5.5)", () => {
 	test("the page owner edits the header; its title stays empty", async () => {
 		const page = await w.createPage("playerA", w.campaigns.a, "Diary");
 		const header = (await view("playerA", page)).sections[0];
-		expect(header?.rights).toEqual({ manage: false, moveHome: false, edit: true, reorder: false });
+		expect(header?.rights).toEqual({
+			manage: false,
+			moveHome: false,
+			edit: true,
+			reorder: false,
+			forceUnlock: false,
+		});
 		expect(
 			(await save("playerA", header?.id ?? "", { title: "Ignored", markdown: "Intro", version: 1 }))
 				.status,

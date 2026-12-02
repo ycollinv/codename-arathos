@@ -44,6 +44,8 @@ export interface TopicDefinition {
 
 export interface CommandContext {
 	viewer: Viewer;
+	/** The connection the command came on: locks end when it drops (E5.6). */
+	connectionId: string;
 	correlationId: string;
 }
 
@@ -110,6 +112,7 @@ export class RealtimeHub implements Realtime {
 	private readonly commands = new Map<string, CommandDefinition>();
 	/** Events published during a command, sent once its transaction commits. */
 	private pending: PendingEvent[] | undefined;
+	private readonly disconnectListeners: ((connectionId: string) => void)[] = [];
 
 	constructor(deps: RealtimeHubDeps) {
 		this.db = deps.db;
@@ -144,8 +147,18 @@ export class RealtimeHub implements Realtime {
 		);
 	}
 
+	/** Called with the id of every connection that ends, however it ends. */
+	onDisconnect(listener: (connectionId: string) => void): void {
+		this.disconnectListeners.push(listener);
+	}
+
+	private dropped(connection: Connection): void {
+		for (const listener of this.disconnectListeners) listener(connection.id);
+	}
+
 	disconnect(connection: Connection, code: number): void {
 		if (!this.connections.delete(connection)) return;
+		this.dropped(connection);
 		this.log(connection, undefined, () =>
 			this.logger.info({ connectionId: connection.id, code }, "ws.disconnected"),
 		);
@@ -326,6 +339,7 @@ export class RealtimeHub implements Realtime {
 
 		const context: CommandContext = {
 			viewer: connection.viewer,
+			connectionId: connection.id,
 			correlationId: message.correlationId ?? crypto.randomUUID(),
 		};
 		const remember = (resultJson: string | null, errorCode: string | null) =>
@@ -397,6 +411,7 @@ export class RealtimeHub implements Realtime {
 		for (const connection of [...this.connections.keys()]) {
 			if (!test(connection)) continue;
 			this.connections.delete(connection);
+			this.dropped(connection);
 			connection.close(code, "closed by the server");
 		}
 	}

@@ -21,8 +21,14 @@ export class FakeSocket extends EventTarget {
 		FakeSocket.instances.push(this);
 	}
 
+	/** Answers what the client sends, like a server would (for example acks to commands). */
+	respond: ((message: Record<string, unknown>) => ServerMessage | undefined) | undefined;
+
 	send(data: string): void {
-		this.sent.push(JSON.parse(data) as Record<string, unknown>);
+		const message = JSON.parse(data) as Record<string, unknown>;
+		this.sent.push(message);
+		const answer = this.respond?.(message);
+		if (answer !== undefined) queueMicrotask(() => this.receive(answer));
 	}
 
 	close(code = 1000): void {
@@ -50,4 +56,41 @@ export class FakeSocket extends EventTarget {
 	sentOfKind(kind: string): Record<string, unknown>[] {
 		return this.sent.filter((message) => message["kind"] === kind);
 	}
+}
+
+/**
+ * Waits for the tab's socket, opens it as `userId` and acknowledges every command with
+ * `results[type]` (or `{}`); a function result can fail the command instead.
+ */
+export async function liveSocket(
+	userId: string,
+	results: Record<string, unknown> = {},
+	waitFor: (check: () => void) => Promise<unknown> = defaultWait,
+): Promise<FakeSocket> {
+	await waitFor(() => {
+		if (FakeSocket.instances.length === 0) throw new Error("no socket yet");
+	});
+	const socket = FakeSocket.last;
+	socket.respond = (message) => {
+		if (message["kind"] !== "command") return undefined;
+		const result = results[String(message["type"])];
+		const id = String(message["id"]);
+		if (typeof result === "string")
+			return { v: 1, kind: "ack", id, ok: false, code: result as never };
+		return { v: 1, kind: "ack", id, ok: true, result: result ?? {} };
+	};
+	socket.open(userId);
+	return socket;
+}
+
+async function defaultWait(check: () => void): Promise<void> {
+	for (let i = 0; i < 100; i++) {
+		try {
+			check();
+			return;
+		} catch {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+	}
+	check();
 }

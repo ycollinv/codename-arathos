@@ -1,6 +1,7 @@
 # 0019. Realtime core: hybrid writes, topics and connection lifecycle
 
-- Status: Accepted (Yannik chose the hybrid split on 2026-12-02)
+- Status: Accepted (Yannik chose the hybrid split on 2026-12-02); amended by ADR 0024
+  (wiki saves stay HTTP; locks and drafts use the live connection)
 - Date: 2026-12-02
 - Stories: E10.1–E10.3, E13.5, E1.3, E2.4, E3.3, E3.4, E3.6
 
