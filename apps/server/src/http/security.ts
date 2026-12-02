@@ -13,18 +13,22 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export const originCheck: MiddlewareHandler = async (c, next) => {
 	if (SAFE_METHODS.has(c.req.method)) return next();
 
-	const site = c.req.header("sec-fetch-site");
-	if (site !== undefined) {
-		if (site === "same-origin" || site === "none") return next();
-		throw new AppError("common.cross_origin");
-	}
-
-	const origin = c.req.header("origin");
-	if (origin === undefined) return next();
-	const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
-	if (URL.canParse(origin) && new URL(origin).host === host) return next();
+	if (isSameOrigin(c)) return next();
 	throw new AppError("common.cross_origin");
 };
+
+/**
+ * Whether a request comes from the app's own origin (or from no browser at all). Used for
+ * the WebSocket upgrade, which is a GET and so skips `originCheck`.
+ */
+export function isSameOrigin(c: Context): boolean {
+	const site = c.req.header("sec-fetch-site");
+	if (site !== undefined) return site === "same-origin" || site === "none";
+	const origin = c.req.header("origin");
+	if (origin === undefined) return true;
+	const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
+	return URL.canParse(origin) && new URL(origin).host === host;
+}
 
 /**
  * The client's IP address, for rate limits. Behind Tailscale Funnel every request comes

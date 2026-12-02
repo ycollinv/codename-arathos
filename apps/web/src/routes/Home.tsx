@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef } from "react";
 import { Button, Form } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { useLiveCampaignList } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
@@ -23,6 +24,7 @@ export function Home() {
 	const form = useRef<HTMLFormElement>(null);
 	const me = useQuery(meQuery);
 	const campaigns = useQuery(campaignsQuery);
+	useLiveCampaignList(me.data?.id);
 	const health = useQuery({
 		queryKey: healthQueryKey,
 		queryFn: () => apiRequest("/api/health", healthResponseSchema),

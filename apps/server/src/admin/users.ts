@@ -1,4 +1,4 @@
-import { type AdminUser, PASSWORD_RESET_TTL_MS } from "@arathos/shared";
+import { type AdminUser, CLOSE_SIGNED_OUT, PASSWORD_RESET_TTL_MS } from "@arathos/shared";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { hashPassword, hashToken, newToken } from "../auth/crypto.ts";
 import type { Db } from "../db/client.ts";
@@ -11,11 +11,13 @@ import {
 } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { noRealtime, type Realtime } from "../realtime/hub.ts";
 
 export interface UserAdminDeps {
 	db: Db;
 	logger: Logger;
 	now?: () => number;
+	realtime?: Realtime;
 }
 
 function toAdminUser(user: User): AdminUser {
@@ -34,11 +36,13 @@ export class UserAdmin {
 	private readonly db: Db;
 	private readonly logger: Logger;
 	private readonly now: () => number;
+	private readonly realtime: Realtime;
 
 	constructor(deps: UserAdminDeps) {
 		this.db = deps.db;
 		this.logger = deps.logger;
 		this.now = deps.now ?? Date.now;
+		this.realtime = deps.realtime ?? noRealtime;
 	}
 
 	/** Every account, by username. */
@@ -64,6 +68,7 @@ export class UserAdmin {
 			tx.update(users).set({ disabledAt: this.now() }).where(eq(users.id, id)).run();
 			tx.delete(authSessions).where(eq(authSessions.userId, id)).run();
 		});
+		this.realtime.closeUser(id, CLOSE_SIGNED_OUT);
 		this.logger.info({ targetUserId: id }, "admin.user_disabled");
 	}
 
@@ -139,6 +144,7 @@ export class UserAdmin {
 			tx.update(users).set({ passwordHash }).where(eq(users.id, reset.userId)).run();
 			tx.delete(authSessions).where(eq(authSessions.userId, reset.userId)).run();
 		});
+		this.realtime.closeUser(reset.userId, CLOSE_SIGNED_OUT);
 		this.logger.info({ targetUserId: reset.userId, resetId: reset.id }, "auth.password_reset");
 	}
 }

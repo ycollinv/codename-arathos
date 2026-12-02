@@ -18,6 +18,8 @@ import type { CampaignService } from "../campaigns/service.ts";
 import type { Db } from "../db/client.ts";
 import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
+import type { RealtimeHub } from "../realtime/hub.ts";
+import { websocketRoutes } from "../realtime/ws.ts";
 import { adminRoutes } from "./admin-routes.ts";
 import { authRoutes } from "./auth-routes.ts";
 import { campaignRoutes } from "./campaign-routes.ts";
@@ -37,6 +39,8 @@ export interface AppDeps {
 	users: UserAdmin;
 	campaigns: CampaignService;
 	members: MemberService;
+	/** Live updates over the tab's WebSocket (ADR 0019). */
+	realtime: RealtimeHub;
 	dataDir: string;
 	migrationsFolder: string;
 	/** Whether any live session runs; restores are refused then (story E1.6). */
@@ -126,6 +130,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 	api.route("/", authRoutes(deps));
 	api.route("/", adminRoutes(deps));
 	api.route("/", campaignRoutes(deps));
+	api.route("/", websocketRoutes(deps.realtime));
 
 	api.notFound((c) => sendError(c, "common.not_found"));
 	app.route("/api", api);

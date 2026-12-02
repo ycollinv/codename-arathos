@@ -1,14 +1,17 @@
-import type {
-	CampaignSettings,
-	CampaignSummary,
-	Role,
-	UpdateCampaignSettingsRequest,
+import {
+	CAMPAIGN_UPDATED,
+	type CampaignSettings,
+	type CampaignSummary,
+	type Role,
+	topic,
+	type UpdateCampaignSettingsRequest,
 } from "@arathos/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { type Campaign, campaigns, memberships } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { noRealtime, type Realtime } from "../realtime/hub.ts";
 
 /** Alphabetical as people expect: ignoring case and accents. */
 const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
@@ -19,6 +22,7 @@ export interface CampaignServiceDeps {
 	now?: () => number;
 	/** Whether a campaign has a live session; sessions arrive in milestone 4.1. */
 	isLive?: (campaignId: string) => boolean;
+	realtime?: Realtime;
 }
 
 /**
@@ -30,8 +34,10 @@ export class CampaignService {
 	private readonly logger: Logger;
 	private readonly now: () => number;
 	private readonly isLive: (campaignId: string) => boolean;
+	private readonly realtime: Realtime;
 
 	constructor(deps: CampaignServiceDeps) {
+		this.realtime = deps.realtime ?? noRealtime;
 		this.db = deps.db;
 		this.logger = deps.logger;
 		this.now = deps.now ?? Date.now;
@@ -124,6 +130,7 @@ export class CampaignService {
 			{ campaignId, fields: Object.keys(changes).join(",") },
 			"campaign.settings_changed",
 		);
+		this.realtime.publish(topic("campaign", campaignId), CAMPAIGN_UPDATED);
 		return this.settings(campaignId, userId);
 	}
 

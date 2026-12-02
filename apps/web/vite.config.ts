@@ -11,7 +11,8 @@ export default defineConfig({
 		// gives this machine a private HTTPS address on *.ts.net.
 		allowedHosts: [".ts.net"],
 		// In development the API runs separately; in production the server serves this app.
-		proxy: { "/api": serverUrl },
+		// `ws` forwards the tab's WebSocket (/api/ws) too.
+		proxy: { "/api": { target: serverUrl, ws: true } },
 	},
 	build: {
 		outDir: "dist",

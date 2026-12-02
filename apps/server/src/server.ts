@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
-import { LOG_RETENTION_DAYS } from "@arathos/shared";
+import { IDLE_TIMEOUT_SECONDS, LOG_RETENTION_DAYS } from "@arathos/shared";
+import { websocket } from "hono/bun";
 import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
@@ -11,6 +12,8 @@ import { runMigrations } from "./db/migrate.ts";
 import { createApp } from "./http/app.ts";
 import { createLogger, errorFields, type Logger } from "./logging/logger.ts";
 import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
+import { RealtimeHub } from "./realtime/hub.ts";
+import { registerCoreTopics } from "./realtime/topics.ts";
 
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -46,7 +49,8 @@ export async function startServer(
 		level: config.logLevel,
 		destinations: [process.stdout, sqliteLogStream(db)],
 	});
-	const auth = new AuthService({ db, logger });
+	const realtime = new RealtimeHub({ db, logger });
+	const auth = new AuthService({ db, logger, realtime });
 	if (config.bootstrapAdmin !== undefined) {
 		const { username, password } = config.bootstrapAdmin;
 		if ((await auth.bootstrapAdmin(username, password)) === "exists") {
@@ -54,13 +58,15 @@ export async function startServer(
 		}
 	}
 	const limiters = createRateLimiters();
-	const campaigns = new CampaignService({ db, logger });
+	const campaigns = new CampaignService({ db, logger, realtime });
+	const members = new MemberService({ db, logger, campaigns, realtime });
+	registerCoreTopics(realtime, { campaigns, members });
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
 		limiters.ip.prune();
 		limiters.signInAccount.prune();
-		logger.info({ removed }, "logs.purged");
+		logger.info({ removed, commands: realtime.purgeCommands() }, "logs.purged");
 	};
 	purge();
 	const retention = setInterval(purge, RETENTION_INTERVAL_MS);
@@ -74,15 +80,22 @@ export async function startServer(
 		limiters,
 		trustProxy: config.trustProxy,
 		db,
-		users: new UserAdmin({ db, logger }),
+		users: new UserAdmin({ db, logger, realtime }),
 		campaigns,
-		members: new MemberService({ db, logger, campaigns }),
+		members,
+		realtime,
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.
 		isAnySessionLive: () => false,
 	});
-	const server = Bun.serve({ hostname: config.host, port: config.port, fetch: app.fetch });
+	const server = Bun.serve({
+		hostname: config.host,
+		port: config.port,
+		fetch: app.fetch,
+		// Clients ping every 15 s; a socket silent for 45 s is dead (story E10.2).
+		websocket: { ...websocket, idleTimeout: IDLE_TIMEOUT_SECONDS },
+	});
 	logger.info({ port: server.port, version: config.version }, "server.started");
 
 	return {
@@ -92,6 +105,7 @@ export async function startServer(
 		logger,
 		async stop() {
 			clearInterval(retention);
+			realtime.closeAll(1001);
 			// Close keep-alive connections too (the browser and the Vite proxy hold some open).
 			await server.stop(true);
 			logger.info("server.stopped");

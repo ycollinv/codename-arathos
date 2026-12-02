@@ -1,5 +1,6 @@
 import {
 	type AdminInvite,
+	CLOSE_SIGNED_OUT,
 	INVITE_TTL_MS,
 	type InviteStatus,
 	type PublicUser,
@@ -18,6 +19,7 @@ import {
 } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { noRealtime, type Realtime } from "../realtime/hub.ts";
 import {
 	hashPassword,
 	hashToken,
@@ -55,6 +57,7 @@ export interface AuthServiceDeps {
 	db: Db;
 	logger: Logger;
 	now?: () => number;
+	realtime?: Realtime;
 }
 
 /** Accounts, sessions and invites (stories E1.1, E1.2, E2.1–E2.5). */
@@ -62,11 +65,13 @@ export class AuthService {
 	private readonly db: Db;
 	private readonly logger: Logger;
 	private readonly now: () => number;
+	private readonly realtime: Realtime;
 
 	constructor(deps: AuthServiceDeps) {
 		this.db = deps.db;
 		this.logger = deps.logger;
 		this.now = deps.now ?? Date.now;
+		this.realtime = deps.realtime ?? noRealtime;
 	}
 
 	// --- Sessions -------------------------------------------------------------------------
@@ -158,6 +163,8 @@ export class AuthService {
 
 	signOut(sessionId: string): void {
 		this.db.delete(authSessions).where(eq(authSessions.id, sessionId)).run();
+		// Signing out closes that session's WebSocket too (story E2.4).
+		this.realtime.closeSession(sessionId, CLOSE_SIGNED_OUT);
 		this.logger.info("auth.signed_out");
 	}
 
@@ -178,6 +185,7 @@ export class AuthService {
 				.where(and(eq(authSessions.userId, user.id), ne(authSessions.id, currentSessionId)))
 				.run();
 		});
+		this.realtime.closeOtherSessions(user.id, currentSessionId, CLOSE_SIGNED_OUT);
 		this.logger.info("auth.password_changed");
 	}
 

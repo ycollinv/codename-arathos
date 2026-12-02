@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
+import { websocket } from "hono/bun";
 import type { DestinationStream } from "pino";
 import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters, type RateLimiters } from "./auth/rate-limit.ts";
@@ -14,6 +15,8 @@ import { createApp } from "./http/app.ts";
 import { type AppEnv, SESSION_COOKIE_PREFIX, sessionCookieName } from "./http/session.ts";
 import { createLogger } from "./logging/logger.ts";
 import { sqliteLogStream } from "./logging/sqlite-stream.ts";
+import { RealtimeHub } from "./realtime/hub.ts";
+import { registerCoreTopics } from "./realtime/topics.ts";
 
 export const MIGRATIONS_FOLDER = resolve(import.meta.dir, "../drizzle");
 
@@ -54,6 +57,7 @@ export interface TestApp {
 	users: UserAdmin;
 	campaigns: CampaignService;
 	members: MemberService;
+	realtime: RealtimeHub;
 	/** The data folder (database and assets). */
 	dataDir: string;
 	/** Set to true to simulate a live session. */
@@ -76,17 +80,20 @@ export function createTestApp(
 	const logger = createLogger({ level: "info", destinations: [out, sqliteLogStream(db)] });
 	const clock = { now: Date.now() };
 	const now = () => clock.now;
-	const auth = new AuthService({ db, logger, now });
+	const realtime = new RealtimeHub({ db, logger, now });
+	const auth = new AuthService({ db, logger, now, realtime });
 	const limiters = createRateLimiters(now);
-	const users = new UserAdmin({ db, logger, now });
-	const campaigns = new CampaignService({ db, logger, now });
-	const members = new MemberService({ db, logger, campaigns, now });
+	const users = new UserAdmin({ db, logger, now, realtime });
+	const campaigns = new CampaignService({ db, logger, now, realtime });
+	const members = new MemberService({ db, logger, campaigns, now, realtime });
+	registerCoreTopics(realtime, { campaigns, members });
 	const live = { running: false };
 	const app = createApp({
 		db,
 		users,
 		campaigns,
 		members,
+		realtime,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running,
@@ -105,6 +112,7 @@ export function createTestApp(
 		users,
 		campaigns,
 		members,
+		realtime,
 		dataDir: dir.path,
 		live,
 		out,
@@ -167,4 +175,10 @@ export function jsonRequest(
 		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	};
+}
+
+/** Serves the test app on a free port, WebSockets included, for tests that need a socket. */
+export function serveTestApp(t: TestApp): { url: URL; stop(): Promise<void> } {
+	const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: t.app.fetch, websocket });
+	return { url: server.url, stop: () => server.stop(true) };
 }

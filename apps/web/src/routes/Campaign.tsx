@@ -4,6 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
 import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
@@ -26,7 +27,9 @@ export function Campaign() {
 	const { t } = useTranslation();
 	const { campaignId } = useParams({ strict: false }) as { campaignId: string };
 	const campaign = useQuery(campaignQuery(campaignId));
+	const revoked = useLiveCampaign(campaignId);
 
+	if (revoked) return <NotFound />;
 	if (campaign.error instanceof ApiError && campaign.error.code === "common.not_found")
 		return <NotFound />;
 	if (campaign.isPending) return <Loading />;

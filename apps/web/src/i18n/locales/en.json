@@ -3,6 +3,9 @@
 		"name": "Arathos",
 		"skipToContent": "Skip to content"
 	},
+	"realtime": {
+		"reconnecting": "Connection lost. Reconnecting…"
+	},
 	"common": {
 		"loading": "Loading…",
 		"retry": "Try again",
@@ -34,7 +37,13 @@
 			"payload_too_large": "That is too large to send.",
 			"forbidden": "You don't have access to that.",
 			"cross_origin": "That request came from another site and was blocked.",
-			"rate_limited": "Too many attempts. Try again in 15 minutes."
+			"rate_limited": "Too many attempts. Try again in 15 minutes.",
+			"conflict": "Someone else changed this at the same time. Try again."
+		},
+		"protocol": {
+			"version_mismatch": "Arathos was updated. Reload the page.",
+			"invalid_message": "The app sent something the server didn't understand.",
+			"unknown_command": "The server doesn't know that action. Reload the page."
 		},
 		"client": {
 			"network": "Can't reach the server. Check your connection.",
