@@ -15,7 +15,7 @@
 		"typescript": "^7.0.2"
 	},
 	"scripts": {
-		"dev": "bun run --filter '@arathos/server' --filter '@arathos/web' dev",
+		"dev": "bun scripts/dev.ts",
 		"prepare": "lefthook install",
 		"typecheck": "bun run --filter '*' typecheck && tsc -p scripts",
 		"lint": "biome check .",

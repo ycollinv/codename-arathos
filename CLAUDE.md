@@ -66,15 +66,15 @@ Tests: server tests build the whole app with `createTestApp()` from `src/test-ut
 
 Run from the repository root:
 
-| Command                             | What it does                                  |
-| ----------------------------------- | --------------------------------------------- |
-| `bun install`                       | Install everything and set up the git hooks   |
-| `bun run dev`                       | API on :3000 and Vite on :5173 (proxies /api) |
-| `bun run check`                     | Typecheck, lint, test and build: what CI runs |
-| `bun run typecheck`                 | `tsc` in every package                        |
-| `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                     |
-| `bun run test`                      | All tests with coverage                       |
-| `bun run build`                     | Build the apps                                |
+| Command                             | What it does                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `bun install`                       | Install everything and set up the git hooks                                         |
+| `bun run dev`                       | API on :3000 and Vite on :5173 (proxies /api); Ctrl+C stops both (`scripts/dev.ts`) |
+| `bun run check`                     | Typecheck, lint, test and build: what CI runs                                       |
+| `bun run typecheck`                 | `tsc` in every package                                                              |
+| `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                                                           |
+| `bun run test`                      | All tests with coverage                                                             |
+| `bun run build`                     | Build the apps                                                                      |
 
 ## Code style
 
