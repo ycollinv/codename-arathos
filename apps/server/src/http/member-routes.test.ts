@@ -6,7 +6,7 @@ import {
 	listMembersResponseSchema,
 } from "@arathos/shared";
 import { eq } from "drizzle-orm";
-import { memberships, users } from "../db/schema.ts";
+import { users } from "../db/schema.ts";
 import {
 	adminCookie,
 	createTestApp,
