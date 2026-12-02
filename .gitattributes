@@ -1,0 +1,13 @@
+# Keep LF line endings in every checkout, on every OS, to match Biome and CI.
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.db binary
