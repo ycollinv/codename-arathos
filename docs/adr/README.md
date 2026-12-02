@@ -1,0 +1,29 @@
+# Architecture decision records
+
+Every approved decision is recorded here as a short ADR, so the reasons survive
+alongside the code. The spec and the user stories remain the source of scope; an ADR
+records _why_ a choice was made and what it rules out.
+
+## Writing one
+
+- Copy `template.md` to `NNNN-short-title.md`, using the next free number.
+- Only approved decisions get an ADR. A choice the spec doesn't cover is asked about
+  first, then recorded.
+- ADRs are not edited once accepted. A change of mind gets a new ADR that supersedes
+  the old one, and the old one's status links to it.
+
+## Index
+
+| #                                               | Decision                                                       | Status   |
+| ----------------------------------------------- | -------------------------------------------------------------- | -------- |
+| [0001](0001-record-architecture-decisions.md)   | Record architecture decisions                                  | Accepted |
+| [0002](0002-bun-typescript-monorepo.md)         | Bun and TypeScript in one workspaces monorepo                  | Accepted |
+| [0003](0003-server-and-storage.md)              | Hono server, SQLite with Drizzle, swappable search and pub/sub | Accepted |
+| [0004](0004-server-side-projection.md)          | Every read path goes through one server-side projection        | Accepted |
+| [0005](0005-realtime-protocol.md)               | Own realtime protocol over one WebSocket                       | Accepted |
+| [0006](0006-web-app-stack.md)                   | React single-page app and its libraries                        | Accepted |
+| [0007](0007-accounts-and-sessions.md)           | Invite-only accounts with server-side sessions                 | Accepted |
+| [0008](0008-logging.md)                         | Structured logs with correlation IDs, never content            | Accepted |
+| [0009](0009-testing-strategy.md)                | Testing strategy                                               | Accepted |
+| [0010](0010-repository-workflow-and-tooling.md) | Repository workflow and tooling                                | Accepted |
+| [0011](0011-hosting-and-updates.md)             | Docker image on GHCR, exposed through Tailscale Funnel         | Accepted |

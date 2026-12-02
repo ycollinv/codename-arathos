@@ -1,0 +1,14 @@
+# Git hooks, installed by `bun install` (the root "prepare" script).
+# Skip once with LEFTHOOK=0 git commit ..., but CI runs the same checks.
+
+pre-commit:
+  commands:
+    biome:
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css,md}"
+      run: bunx biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  commands:
+    conventional-commits:
+      run: bun scripts/commit-msg.ts {1}
