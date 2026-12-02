@@ -93,7 +93,7 @@ describe("signed-in pages", () => {
 		fakeApi(signedInAs(player));
 		renderApp("/");
 		expect(await screen.findByRole("link", { name: "Account" })).toBeTruthy();
-		expect(screen.queryByRole("link", { name: "Invites" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
 	});
 });
 

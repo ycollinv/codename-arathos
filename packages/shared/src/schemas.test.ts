@@ -5,7 +5,9 @@ import {
 	correlationIdSchema,
 	errorResponseSchema,
 	invitePath,
+	logQuerySchema,
 	newCorrelationId,
+	resetPasswordPath,
 	signUpRequestSchema,
 } from "./index.ts";
 
@@ -84,5 +86,20 @@ describe("accounts", () => {
 		["mira", "x".repeat(257), false],
 	])("sign-up accepts %p / %p: %p", (username, password, valid) => {
 		expect(signUpRequestSchema.safeParse({ username, password }).success).toBe(valid);
+	});
+});
+
+describe("admin", () => {
+	test("reset paths escape the token", () => {
+		expect(resetPasswordPath("a/b")).toBe("/reset-password/a%2Fb");
+	});
+
+	test("log queries coerce numbers from the query string and cap the page size", () => {
+		expect(logQuerySchema.parse({ from: "5", before: "9" })).toEqual({
+			from: 5,
+			before: 9,
+			limit: 100,
+		});
+		expect(logQuerySchema.safeParse({ limit: "500" }).success).toBe(false);
 	});
 });

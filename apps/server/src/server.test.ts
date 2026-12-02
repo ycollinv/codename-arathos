@@ -101,3 +101,32 @@ describe("first admin", () => {
 		await second.stop();
 	});
 });
+
+describe("backups on a running server", () => {
+	test("the admin downloads a backup and restores it", async () => {
+		const env = {
+			DATA_DIR: join(dir.path, "data"),
+			ADMIN_USERNAME: "Yannik",
+			ADMIN_PASSWORD: "first-password",
+		};
+		const server = await startServer({ ...loadConfig(env), port: 0 }, MIGRATIONS_FOLDER);
+		try {
+			const signIn = await fetch(new URL("/api/auth/sign-in", server.url), {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ username: "yannik", password: "first-password" }),
+			});
+			const cookie = signIn.headers.getSetCookie()[0]?.split(";")[0] ?? "";
+			const backup = await fetch(new URL("/api/admin/backup", server.url), { headers: { cookie } });
+			expect(backup.status).toBe(200);
+			const restore = await fetch(new URL("/api/admin/restore", server.url), {
+				method: "POST",
+				headers: { cookie, "content-type": "application/gzip" },
+				body: await backup.arrayBuffer(),
+			});
+			expect(restore.status).toBe(204);
+		} finally {
+			await server.stop();
+		}
+	});
+});

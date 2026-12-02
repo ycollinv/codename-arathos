@@ -22,9 +22,13 @@ import type { ClientLogger } from "../lib/logger.ts";
 import { clearTabAccount, getTabAccount } from "../lib/tab-account.ts";
 import { AcceptInvite } from "../routes/AcceptInvite.tsx";
 import { Account } from "../routes/Account.tsx";
-import { AdminInvites } from "../routes/AdminInvites.tsx";
+import { AdminBackup } from "../routes/admin/AdminBackup.tsx";
+import { AdminInvites } from "../routes/admin/AdminInvites.tsx";
+import { AdminLogs } from "../routes/admin/AdminLogs.tsx";
+import { AdminUsers } from "../routes/admin/AdminUsers.tsx";
 import { Home } from "../routes/Home.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
+import { ResetPassword } from "../routes/ResetPassword.tsx";
 import { SignIn } from "../routes/SignIn.tsx";
 import { useLogger } from "./logger-context.tsx";
 
@@ -88,7 +92,7 @@ function Navigation() {
 	return (
 		<nav aria-label={t("nav.label")}>
 			<Link to="/">{t("nav.home")}</Link> <Link to="/account">{t("nav.account")}</Link>{" "}
-			{user.isAdmin && <Link to="/admin/invites">{t("nav.invites")}</Link>}{" "}
+			{user.isAdmin && <Link to="/admin/users">{t("nav.admin")}</Link>}{" "}
 			<MenuTrigger>
 				<Button>{t("nav.accountMenu", { username: user.username })}</Button>
 				<Popover>
@@ -152,14 +156,62 @@ const accountRoute = createRoute({
 	path: "/account",
 	component: Account,
 });
-const adminInvitesRoute = createRoute({
+function AdminLayout() {
+	const { t } = useTranslation();
+	return (
+		<>
+			<nav aria-label={t("admin.nav.label")}>
+				<Link to="/admin/users">{t("admin.nav.users")}</Link>{" "}
+				<Link to="/admin/invites">{t("admin.nav.invites")}</Link>{" "}
+				<Link to="/admin/logs">{t("admin.nav.logs")}</Link>{" "}
+				<Link to="/admin/backup">{t("admin.nav.backup")}</Link>
+			</nav>
+			<Outlet />
+		</>
+	);
+}
+
+/** The admin dashboard (stories E1.2–E1.7). Its pages don't exist for anyone else. */
+const adminRoute = createRoute({
 	getParentRoute: () => signedInRoute,
-	path: "/admin/invites",
-	// Admin pages don't exist for anyone else.
+	path: "/admin",
 	beforeLoad: ({ context }) => {
 		if (!context.me.isAdmin) throw notFound();
 	},
+	component: AdminLayout,
+});
+const adminIndexRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/",
+	beforeLoad: () => {
+		throw redirect({ to: "/admin/users" });
+	},
+});
+const adminUsersRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/users",
+	component: AdminUsers,
+});
+const adminInvitesRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/invites",
 	component: AdminInvites,
+});
+const adminLogsRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/logs",
+	component: AdminLogs,
+});
+const adminBackupRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/backup",
+	component: AdminBackup,
+});
+
+const resetPasswordRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/reset-password/$token",
+	component: ResetPassword,
 });
 
 const signInRoute = createRoute({
@@ -176,9 +228,20 @@ const inviteRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-	signedInRoute.addChildren([homeRoute, accountRoute, adminInvitesRoute]),
+	signedInRoute.addChildren([
+		homeRoute,
+		accountRoute,
+		adminRoute.addChildren([
+			adminIndexRoute,
+			adminUsersRoute,
+			adminInvitesRoute,
+			adminLogsRoute,
+			adminBackupRoute,
+		]),
+	]),
 	signInRoute,
 	inviteRoute,
+	resetPasswordRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
@@ -187,11 +250,12 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
 		context,
 		...(history === undefined ? {} : { history }),
 	});
-	// Navigation is logged by path only; paths hold ids, never titles. Invite tokens are
-	// credentials, so they are left out.
+	// Navigation is logged by path only; paths hold ids, never titles. Invite and reset
+	// tokens are credentials, so they are left out.
 	router.subscribe("onResolved", (event) => {
-		const path = event.toLocation.pathname;
-		const to = path.startsWith("/invite/") ? "/invite/:token" : path;
+		const to = event.toLocation.pathname
+			.replace(/^\/invite\/.+/, "/invite/:token")
+			.replace(/^\/reset-password\/.+/, "/reset-password/:token");
 		context.logger.log("info", "nav.resolved", { to });
 	});
 	return router;
