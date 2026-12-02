@@ -5,9 +5,55 @@ campaigns, plus a live session layer where DM and player dashboards drive a disp
 
 Work in progress. Setup and update instructions arrive with the first deployable image.
 
+## Deploying
+
+Arathos runs as one Docker image next to a small Tailscale container, which gives it a
+public HTTPS address (`https://arathos.<your-tailnet>.ts.net`) without opening anything on
+your router. Players only need a browser.
+
+**What must stay true:** the machine is on, not asleep, and online, and Docker is running
+(on Docker Desktop, turn on "Start Docker Desktop when you sign in").
+
+### First setup
+
+1. **Tailscale account.** Create a free one at [tailscale.com](https://tailscale.com).
+   Only you need one; players don't.
+2. **Turn on HTTPS.** In the Tailscale admin console → **DNS**, check that **MagicDNS** is
+   on and enable **HTTPS Certificates**. Funnel is allowed by default on new accounts; if it
+   isn't on yours, add the `funnel` attribute under **Access controls** as Tailscale's
+   Funnel guide shows.
+3. **Auth key.** Admin console → **Settings → Keys → Generate auth key** (not reusable, not
+   ephemeral). Copy it.
+4. **Files.** On the server, in an empty folder, put `compose.yaml`, `deploy/tailscale/serve.json`
+   and `.env.example` from this repository (or clone it), then copy `.env.example` to
+   `.env` and fill in:
+   - `TS_AUTHKEY`: the key from step 3
+   - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: your admin account (at least 10 characters)
+5. **Start it:** `docker compose up -d`
+6. **Keep it logged in.** Admin console → **Machines** → `arathos` → **⋯ → Disable key expiry**.
+   Without this, Tailscale logs the server out after 180 days and the address stops working.
+7. **Open** `https://arathos.<your-tailnet>.ts.net` (the full name is on the Machines page),
+   sign in, then delete the `ADMIN_…` lines from `.env`.
+
+The first time, the image may be private on GitHub: on the repository's **Packages** →
+`codename-arathos` → **Package settings**, set its visibility to public once.
+
+### Updating
+
+Every merge to `main` publishes a new image. Update whenever you like (take a backup first
+if you want, from Admin → Backup):
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Database migrations run on start. To pin a version, set `ARATHOS_TAG` in `.env` to a
+commit SHA.
+
 ## Configuration
 
-The server reads environment variables only. All are optional.
+The server reads environment variables only. All are optional; the Docker image sets
+`DATA_DIR`, `WEB_DIST_DIR` and `APP_VERSION` itself.
 
 | Variable       | Default            | Meaning                                                    |
 | -------------- | ------------------ | ---------------------------------------------------------- |
