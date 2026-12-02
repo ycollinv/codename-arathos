@@ -17,6 +17,8 @@ import { createLogger } from "./logging/logger.ts";
 import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { registerWikiCommands } from "./wiki/commands.ts";
+import { SectionLocks } from "./wiki/locks.ts";
 import { PageService } from "./wiki/pages.ts";
 
 export const MIGRATIONS_FOLDER = resolve(import.meta.dir, "../drizzle");
@@ -60,6 +62,9 @@ export interface TestApp {
 	members: MemberService;
 	realtime: RealtimeHub;
 	pages: PageService;
+	locks: SectionLocks;
+	/** Fires the lock-release timers a test scheduled (they never fire on their own). */
+	timers: { pending: Map<number, () => void>; runAll(): void };
 	/** The data folder (database and assets). */
 	dataDir: string;
 	/** Set to true to simulate a live session. */
@@ -90,6 +95,30 @@ export function createTestApp(
 	const members = new MemberService({ db, logger, campaigns, now, realtime });
 	const pages = new PageService({ db, logger, campaigns, now, realtime });
 	registerCoreTopics(realtime, { campaigns, members });
+	const pending = new Map<number, () => void>();
+	let nextTimer = 0;
+	const timers = {
+		pending,
+		runAll() {
+			for (const [id, run] of [...pending]) {
+				pending.delete(id);
+				run();
+			}
+		},
+	};
+	const locks = new SectionLocks({
+		db,
+		logger,
+		pages,
+		now,
+		setTimer: (run) => {
+			nextTimer += 1;
+			pending.set(nextTimer, run);
+			return nextTimer as unknown as ReturnType<typeof setTimeout>;
+		},
+		clearTimer: (timer) => void pending.delete(timer as unknown as number),
+	});
+	registerWikiCommands(realtime, locks);
 	const live = { running: false };
 	const app = createApp({
 		db,
@@ -98,6 +127,7 @@ export function createTestApp(
 		members,
 		realtime,
 		pages,
+		locks,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running,
@@ -118,6 +148,8 @@ export function createTestApp(
 		members,
 		realtime,
 		pages,
+		locks,
+		timers,
 		dataDir: dir.path,
 		live,
 		out,

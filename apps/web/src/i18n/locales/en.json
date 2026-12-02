@@ -89,6 +89,10 @@
 			"home_not_allowed": "Choose one of the page's campaigns that you belong to.",
 			"share_not_allowed": "You can share only with members of the page's campaigns.",
 			"header_follows_page": "The header section follows its page and can't be hidden separately."
+		},
+		"section": {
+			"locked": "Someone else is editing this section.",
+			"not_locked": "You are no longer editing this section. Your text is kept as a draft."
 		}
 	},
 	"nav": {

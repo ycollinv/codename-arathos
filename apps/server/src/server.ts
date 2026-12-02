@@ -14,6 +14,8 @@ import { createLogger, errorFields, type Logger } from "./logging/logger.ts";
 import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { registerWikiCommands } from "./wiki/commands.ts";
+import { SectionLocks } from "./wiki/locks.ts";
 import { PageService } from "./wiki/pages.ts";
 
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -62,6 +64,9 @@ export async function startServer(
 	const campaigns = new CampaignService({ db, logger, realtime });
 	const members = new MemberService({ db, logger, campaigns, realtime });
 	registerCoreTopics(realtime, { campaigns, members });
+	const pages = new PageService({ db, logger, campaigns, realtime });
+	const locks = new SectionLocks({ db, logger, pages });
+	registerWikiCommands(realtime, locks);
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
@@ -85,7 +90,8 @@ export async function startServer(
 		campaigns,
 		members,
 		realtime,
-		pages: new PageService({ db, logger, campaigns, realtime }),
+		pages,
+		locks,
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.

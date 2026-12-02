@@ -16,6 +16,7 @@ import {
 } from "@arathos/shared";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { SectionLocks } from "../wiki/locks.ts";
 import type { PageService, ResourceKind } from "../wiki/pages.ts";
 import { AppError } from "./errors.ts";
 import { readJson } from "./security.ts";
@@ -26,8 +27,8 @@ import { type AppEnv, currentAuth, requireAdmin, requireUser } from "./session.t
  * and the admin's `/api/admin/pages/*` (E1.8). The campaign in the path is the current
  * campaign (ADR 0020).
  */
-export function pageRoutes(deps: { pages: PageService }): Hono<AppEnv> {
-	const { pages } = deps;
+export function pageRoutes(deps: { pages: PageService; locks: SectionLocks }): Hono<AppEnv> {
+	const { pages, locks } = deps;
 	const routes = new Hono<AppEnv>();
 	routes.use("/campaigns/*", requireUser);
 
@@ -65,7 +66,10 @@ export function pageRoutes(deps: { pages: PageService }): Hono<AppEnv> {
 
 	routes.put("/campaigns/:campaignId/sections/:id", sectionBody, async (c) => {
 		const content = await readJson(c, updateSectionRequestSchema);
+		// Nobody saves over someone else's open editor (E5.6).
+		locks.assertCanSave(me(c), c.req.param("id"));
 		pages.updateSection(c.req.param("campaignId"), c.req.param("id"), me(c), content);
+		locks.saved(me(c), c.req.param("id"));
 		return c.body(null, 204);
 	});
 

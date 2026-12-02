@@ -83,3 +83,8 @@ export function canEdit(viewer: ViewerAccess, section: ResourceFacts): boolean {
 export function canReorder(viewer: ViewerAccess, page: PageFacts, section: ResourceFacts): boolean {
 	return section.ownerId === viewer.userId || isDmOf(viewer, page.homeCampaignId);
 }
+
+/** Release someone else's lock: a DM of the section's home campaign (E5.6). */
+export function canForceUnlock(viewer: ViewerAccess, section: ResourceFacts): boolean {
+	return isDmOf(viewer, section.homeCampaignId);
+}

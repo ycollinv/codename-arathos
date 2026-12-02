@@ -20,6 +20,7 @@ import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
 import type { RealtimeHub } from "../realtime/hub.ts";
 import { websocketRoutes } from "../realtime/ws.ts";
+import type { SectionLocks } from "../wiki/locks.ts";
 import type { PageService } from "../wiki/pages.ts";
 import { adminRoutes } from "./admin-routes.ts";
 import { authRoutes } from "./auth-routes.ts";
@@ -42,6 +43,7 @@ export interface AppDeps {
 	campaigns: CampaignService;
 	members: MemberService;
 	pages: PageService;
+	locks: SectionLocks;
 	/** Live updates over the tab's WebSocket (ADR 0019). */
 	realtime: RealtimeHub;
 	dataDir: string;

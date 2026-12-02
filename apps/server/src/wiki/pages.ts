@@ -32,6 +32,7 @@ import { noRealtime, type Realtime } from "../realtime/hub.ts";
 import {
 	canAddToCampaign,
 	canEdit,
+	canForceUnlock,
 	canManage,
 	canReadPage,
 	canReadSection,
@@ -73,6 +74,8 @@ export class PageService {
 	private readonly campaigns: CampaignService;
 	private readonly now: () => number;
 	private readonly realtime: Realtime;
+	/** Who holds each section's lock (set by SectionLocks). */
+	private lockHolder: (sectionId: string) => string | undefined = () => undefined;
 
 	constructor(deps: PageServiceDeps) {
 		this.db = deps.db;
@@ -80,6 +83,10 @@ export class PageService {
 		this.campaigns = deps.campaigns;
 		this.now = deps.now ?? Date.now;
 		this.realtime = deps.realtime ?? noRealtime;
+	}
+
+	setLockHolder(holder: (sectionId: string) => string | undefined): void {
+		this.lockHolder = holder;
 	}
 
 	// --- Reading ---------------------------------------------------------------------------
@@ -122,6 +129,8 @@ export class PageService {
 		const userIds = new Set<string>([page.ownerId, ...facts.shares]);
 		for (const s of readable) {
 			userIds.add(s.section.authorId);
+			const holder = this.lockHolder(s.section.id);
+			if (holder !== undefined) userIds.add(holder);
 			for (const id of s.facts.shares) userIds.add(id);
 			names.set(s.section.homeCampaignId, "");
 		}
@@ -157,6 +166,8 @@ export class PageService {
 			sections: readable.map(({ section, facts: sFacts }): SectionView => {
 				const header = section.kind === "header";
 				const manage = !header && canManage(viewer, sFacts);
+				const holder = this.lockHolder(section.id);
+				const lockedBy = holder === undefined ? null : person(holder);
 				return {
 					id: section.id,
 					kind: section.kind,
@@ -169,7 +180,12 @@ export class PageService {
 						moveHome: !header && sFacts.ownerId === viewer.userId && sFacts.state === "hidden",
 						edit: canEdit(viewer, sFacts),
 						reorder: !header && canReorder(viewer, facts, sFacts),
+						forceUnlock:
+							lockedBy !== null &&
+							lockedBy.userId !== viewer.userId &&
+							canForceUnlock(viewer, sFacts),
 					},
+					lockedBy,
 					links: this.linkTargets(section, campaignId, viewer),
 					...(manage ? { shares: shareList(sFacts.shares) } : {}),
 				};
@@ -487,6 +503,35 @@ export class PageService {
 			"wiki.section_moved",
 		);
 		this.changed(target.pageId, this.readersOf(target.pageId, sectionId), { sectionId });
+	}
+
+	/** A section the user may edit through this campaign: 404 if unreadable, 403 if not theirs. */
+	editable(campaignId: string, sectionId: string, userId: string) {
+		const viewer = this.viewer(userId);
+		const target = this.locate(campaignId, "section", sectionId, viewer);
+		if (!canEdit(viewer, target)) throw new AppError("common.forbidden");
+		return { pageId: target.pageId, version: target.version };
+	}
+
+	assertCanForceUnlock(campaignId: string, sectionId: string, userId: string): void {
+		const viewer = this.viewer(userId);
+		const target = this.locate(campaignId, "section", sectionId, viewer);
+		if (!canForceUnlock(viewer, target)) throw new AppError("common.forbidden");
+	}
+
+	sectionVersion(sectionId: string): number {
+		return (
+			this.db
+				.select({ version: sections.version })
+				.from(sections)
+				.where(eq(sections.id, sectionId))
+				.get()?.version ?? 0
+		);
+	}
+
+	/** Tells the section's readers that it changed (a lock taken or released). */
+	sectionChanged(pageId: string, sectionId: string): void {
+		this.changed(pageId, this.readersOf(pageId, sectionId), { sectionId });
 	}
 
 	// --- Visibility ------------------------------------------------------------------------

@@ -89,8 +89,12 @@ export const sectionViewSchema = z.object({
 		edit: z.boolean(),
 		/** The author, or a DM of the page's home campaign (E5.4). */
 		reorder: z.boolean(),
+		/** Release someone else's lock: DMs of the section's home campaign (E5.6). */
+		forceUnlock: z.boolean(),
 	}),
 	links: linkTargetsSchema,
+	/** Who is editing it, for anyone who can read it (E5.6). */
+	lockedBy: z.object({ userId: z.string(), username: z.string() }).nullable(),
 	/** The share list, for those who manage the section. */
 	shares: z.array(person).optional(),
 });
@@ -136,3 +140,32 @@ export const adminPageSchema = z.object({
 export type AdminPage = z.infer<typeof adminPageSchema>;
 export const adminPagesResponseSchema = z.object({ pages: z.array(adminPageSchema) });
 export type AdminPagesResponse = z.infer<typeof adminPagesResponseSchema>;
+
+// --- Locks and drafts over the live connection (E5.6, E5.7, ADR 0024) ------------------
+
+export const WIKI_LOCK = "wiki.lock";
+export const WIKI_UNLOCK = "wiki.unlock";
+export const WIKI_DRAFT = "wiki.draft";
+export const WIKI_FORCE_UNLOCK = "wiki.force_unlock";
+
+const sectionRef = { campaignId: z.string().min(1), sectionId: z.string().min(1) };
+
+export const lockCommandSchema = z.object(sectionRef);
+/** Stop editing: the draft is kept unless `discard`. */
+export const unlockCommandSchema = z.object({ ...sectionRef, discard: z.boolean() });
+export const draftCommandSchema = z.object({
+	...sectionRef,
+	title: sectionTitleSchema,
+	markdown: sectionMarkdownSchema,
+});
+
+export const draftSchema = z.object({
+	title: z.string(),
+	markdown: z.string(),
+	baseVersion: z.number().int(),
+});
+export type Draft = z.infer<typeof draftSchema>;
+
+/** Taking a lock answers with the editor's own draft, if any, to resume. */
+export const lockResultSchema = z.object({ draft: draftSchema.nullable() });
+export type LockResult = z.infer<typeof lockResultSchema>;

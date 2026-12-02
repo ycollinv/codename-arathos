@@ -45,6 +45,8 @@ export const ERROR_CODES = [
 	"page.home_not_allowed",
 	"page.share_not_allowed",
 	"page.header_follows_page",
+	"section.locked",
+	"section.not_locked",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

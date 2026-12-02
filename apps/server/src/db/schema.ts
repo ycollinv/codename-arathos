@@ -278,3 +278,25 @@ export const links = sqliteTable(
 		index("links_to_page_id_idx").on(table.toPageId),
 	],
 );
+
+/**
+ * Private drafts (E5.7): the text someone is editing, saved as they type. Only its writer
+ * ever reads it, DMs included; it goes when they save or discard.
+ */
+export const drafts = sqliteTable(
+	"drafts",
+	{
+		sectionId: text("section_id")
+			.notNull()
+			.references(() => sections.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		title: text("title").notNull(),
+		markdown: text("markdown").notNull(),
+		/** The section version the draft started from. */
+		baseVersion: integer("base_version").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.sectionId, table.userId] })],
+);
