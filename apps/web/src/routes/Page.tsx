@@ -1,26 +1,40 @@
-import type { HiddenInfo, PageView, SectionView } from "@arathos/shared";
+import {
+	type HiddenInfo,
+	type LinkTargets,
+	type PageView,
+	SECTION_TITLE_MAX,
+	type SectionView,
+	titleKeyOf,
+} from "@arathos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
-import { useState } from "react";
-import { Button } from "react-aria-components";
+import { Link as RouterLink, useParams, useRouter } from "@tanstack/react-router";
+import { type ComponentProps, useMemo, useState } from "react";
+import { Button, Checkbox } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
 import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
+import { MarkdownEditor } from "../components/MarkdownEditor.tsx";
+import { TextInput } from "../components/TextInput.tsx";
 import { ApiError } from "../lib/api.ts";
 import { campaignsQuery } from "../lib/campaigns.ts";
+import { renderMarkdown, sectionAnchor } from "../lib/markdown.tsx";
 import {
 	addToCampaign,
 	campaignChoicesQuery,
+	createSection,
 	moveHome,
+	moveSection,
 	pageQuery,
+	pagesQuery,
 	type ResourceRef,
 	setVisibility,
 	share,
 	shareCandidatesQuery,
 	unshare,
+	updateSection,
 } from "../lib/pages.ts";
 import { NotFound } from "./NotFound.tsx";
 
@@ -64,12 +78,197 @@ function PageBody({ campaignId, page }: { campaignId: string; page: PageView }) 
 				homeChoices={page.campaigns}
 			/>
 			{page.rights.addToCampaign && <AddToCampaign campaignId={campaignId} pageId={page.id} />}
-			{header !== undefined && header.markdown !== "" && <p>{header.markdown}</p>}
+			{header !== undefined && <Section campaignId={campaignId} section={header} page={page} />}
 			{sections.length === 0 && <p>{t("page.noSections")}</p>}
-			{sections.map((section) => (
-				<Section key={section.id} campaignId={campaignId} section={section} page={page} />
+			{sections.map((section, index) => (
+				<Section
+					key={section.id}
+					campaignId={campaignId}
+					section={section}
+					page={page}
+					isFirst={index === 0}
+					isLast={index === sections.length - 1}
+				/>
 			))}
+			<AddSection campaignId={campaignId} page={page} />
+			<Backlinks page={page} />
 		</article>
+	);
+}
+
+/** Links inside the app navigate without reloading; missing pages are marked (ADR 0021). */
+function MarkdownLink({
+	missing,
+	href,
+	children,
+	...props
+}: ComponentProps<"a"> & { missing: boolean }) {
+	const { t } = useTranslation();
+	const router = useRouter();
+	const internal = href?.startsWith("/") ?? false;
+	return (
+		<>
+			<a
+				{...props}
+				href={href}
+				onClick={(event) => {
+					if (!internal || href === undefined || event.defaultPrevented) return;
+					event.preventDefault();
+					router.history.push(href);
+				}}
+			>
+				{children}
+			</a>
+			{missing && <> {t("page.notCreated")}</>}
+		</>
+	);
+}
+
+function Markdown({
+	markdown,
+	links,
+	campaignId,
+}: {
+	markdown: string;
+	links: LinkTargets;
+	campaignId: string;
+}) {
+	return <div>{renderMarkdown(markdown, { campaignId, links, Link: MarkdownLink })}</div>;
+}
+
+/** Preview links resolve against the readable pages of the current campaign. */
+function usePreviewLinks(campaignId: string, page: PageView): LinkTargets {
+	const pages = useQuery(pagesQuery(campaignId));
+	return useMemo(() => {
+		const links: LinkTargets = {};
+		for (const section of page.sections) Object.assign(links, section.links);
+		for (const p of pages.data ?? []) links[titleKeyOf(p.title)] = { pageId: p.id, campaignId };
+		return links;
+	}, [page, pages.data, campaignId]);
+}
+
+interface EditorProps {
+	campaignId: string;
+	page: PageView;
+	heading: string;
+	initialTitle: string;
+	initialMarkdown: string;
+	showTitle: boolean;
+	/** Only new sections: start hidden, so a secret is never seen by others (E5.4). */
+	showHidden: boolean;
+	isPending: boolean;
+	error: unknown;
+	onSave: (content: { title: string; markdown: string; hidden: boolean }) => void;
+	onCancel: () => void;
+}
+
+/** The section editor with its rendered preview beside it (E5.5, ADR 0021). */
+function SectionEditor(props: EditorProps) {
+	const { t } = useTranslation();
+	const [title, setTitle] = useState(props.initialTitle);
+	const [markdown, setMarkdown] = useState(props.initialMarkdown);
+	const [hidden, setHidden] = useState(false);
+	const links = usePreviewLinks(props.campaignId, props.page);
+	const pages = useQuery(pagesQuery(props.campaignId));
+	return (
+		<section aria-label={props.heading}>
+			<h3>{props.heading}</h3>
+			{props.showTitle && (
+				<TextInput
+					label={t("page.sectionTitle")}
+					value={title}
+					onChange={setTitle}
+					maxLength={SECTION_TITLE_MAX}
+				/>
+			)}
+			{props.showHidden && (
+				<Checkbox isSelected={hidden} onChange={setHidden}>
+					{t("page.startHidden")}
+				</Checkbox>
+			)}
+			<MarkdownEditor
+				label={t("page.markdown")}
+				value={markdown}
+				onChange={setMarkdown}
+				pageTitles={(pages.data ?? []).map((p) => p.title)}
+			/>
+			<section aria-label={t("page.preview")}>
+				<h4>{t("page.preview")}</h4>
+				<Markdown markdown={markdown} links={links} campaignId={props.campaignId} />
+			</section>
+			{props.error !== null && props.error !== undefined && <ErrorMessage error={props.error} />}
+			<Button onPress={() => props.onSave({ title, markdown, hidden })} isPending={props.isPending}>
+				{t("page.save")}
+			</Button>{" "}
+			<Button onPress={props.onCancel}>{t("common.cancel")}</Button>
+		</section>
+	);
+}
+
+/** Any reader adds their own section (E5.4). */
+function AddSection({ campaignId, page }: { campaignId: string; page: PageView }) {
+	const { t } = useTranslation();
+	const logger = useLogger();
+	const queryClient = useQueryClient();
+	const [open, setOpen] = useState(false);
+	const add = useMutation({
+		mutationFn: (content: { title: string; markdown: string; hidden: boolean }) =>
+			createSection(
+				campaignId,
+				page.id,
+				{
+					title: content.title,
+					markdown: content.markdown,
+					visibility: content.hidden ? "hidden" : "revealed",
+				},
+				logger.action("wiki.section_add_saved", { pageId: page.id }),
+			),
+		onSuccess: () => {
+			setOpen(false);
+			void queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] });
+		},
+	});
+	if (!open) return <Button onPress={() => setOpen(true)}>{t("page.addSection")}</Button>;
+	return (
+		<SectionEditor
+			campaignId={campaignId}
+			page={page}
+			heading={t("page.newSection")}
+			initialTitle=""
+			initialMarkdown=""
+			showTitle
+			showHidden
+			isPending={add.isPending}
+			error={add.error}
+			onSave={(content) => add.mutate(content)}
+			onCancel={() => setOpen(false)}
+		/>
+	);
+}
+
+/** Pages linking here, from sections the viewer can read (E5.8). */
+function Backlinks({ page }: { page: PageView }) {
+	const { t } = useTranslation();
+	return (
+		<section aria-label={t("page.backlinks")}>
+			<h2>{t("page.backlinks")}</h2>
+			{page.backlinks.length === 0 ? (
+				<p>{t("page.noBacklinks")}</p>
+			) : (
+				<ul>
+					{page.backlinks.map((link) => (
+						<li key={link.pageId}>
+							<RouterLink
+								to="/campaigns/$campaignId/pages/$pageId"
+								params={{ campaignId: link.campaignId, pageId: link.pageId }}
+							>
+								{link.title}
+							</RouterLink>
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
 	);
 }
 
@@ -77,17 +276,85 @@ function Section({
 	campaignId,
 	section,
 	page,
+	isFirst = true,
+	isLast = true,
 }: {
 	campaignId: string;
 	section: SectionView;
 	page: PageView;
+	isFirst?: boolean;
+	isLast?: boolean;
 }) {
 	const { t } = useTranslation();
-	const title = section.title === "" ? t("page.untitledSection") : section.title;
+	const logger = useLogger();
+	const queryClient = useQueryClient();
+	const [editing, setEditing] = useState(false);
+	const header = section.kind === "header";
+	const title = header
+		? t("page.introduction")
+		: section.title === ""
+			? t("page.untitledSection")
+			: section.title;
+	const refresh = () => queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] });
+	const save = useMutation({
+		mutationFn: (content: { title: string; markdown: string }) =>
+			updateSection(
+				campaignId,
+				section.id,
+				{ ...content, version: section.version },
+				logger.action("wiki.section_saved", { sectionId: section.id }),
+			),
+		onSuccess: () => {
+			setEditing(false);
+			void refresh();
+		},
+	});
+	const move = useMutation({
+		mutationFn: (direction: "up" | "down") =>
+			moveSection(
+				campaignId,
+				section.id,
+				direction,
+				logger.action("wiki.section_moved", { sectionId: section.id, direction }),
+			),
+		onSettled: () => void refresh(),
+	});
+
+	if (editing) {
+		return (
+			<SectionEditor
+				campaignId={campaignId}
+				page={page}
+				heading={t("page.editing", { name: title })}
+				initialTitle={section.title}
+				initialMarkdown={section.markdown}
+				showTitle={!header}
+				showHidden={false}
+				isPending={save.isPending}
+				error={save.error}
+				onSave={({ title: newTitle, markdown }) => save.mutate({ title: newTitle, markdown })}
+				onCancel={() => setEditing(false)}
+			/>
+		);
+	}
 	return (
-		<section aria-label={title}>
-			<h2>{title}</h2>
+		<section aria-label={title} id={header ? undefined : sectionAnchor(section.title)}>
+			{!header && <h2>{title}</h2>}
 			<HiddenMark hidden={section.hidden} />
+			{section.rights.edit && (
+				<Button onPress={() => setEditing(true)}>{t("page.edit", { name: title })}</Button>
+			)}
+			{section.rights.reorder && !isFirst && (
+				<Button onPress={() => move.mutate("up")} isPending={move.isPending}>
+					{t("page.moveUp", { name: title })}
+				</Button>
+			)}
+			{section.rights.reorder && !isLast && (
+				<Button onPress={() => move.mutate("down")} isPending={move.isPending}>
+					{t("page.moveDown", { name: title })}
+				</Button>
+			)}
+			{move.isError && <ErrorMessage error={move.error} />}
 			<ResourceControls
 				resource={{ campaignId, kind: "sections", id: section.id }}
 				label={title}
@@ -97,7 +364,7 @@ function Section({
 				shares={section.shares}
 				homeChoices={page.campaigns}
 			/>
-			<p>{section.markdown}</p>
+			<Markdown markdown={section.markdown} links={section.links} campaignId={campaignId} />
 		</section>
 	);
 }

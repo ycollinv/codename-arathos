@@ -1,0 +1,194 @@
+import type { PageView } from "@arathos/shared";
+import { EditorView } from "@codemirror/view";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { apiError, fakeApi, json, noContent, player, signedInAs } from "../test/fake-api.ts";
+import { renderApp } from "../test/render-app.tsx";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const rights = { manage: false, moveHome: false, edit: false, reorder: false };
+const section = (o: Partial<PageView["sections"][number]>): PageView["sections"][number] => ({
+	id: "s1",
+	kind: "section",
+	title: "",
+	markdown: "",
+	version: 1,
+	hidden: null,
+	links: {},
+	...o,
+	rights: { ...rights, ...o.rights },
+});
+const page = (sections: PageView["sections"], backlinks: PageView["backlinks"] = []): PageView => ({
+	id: "p1",
+	title: "Mill",
+	campaigns: [{ id: "c1", name: "Ashfall" }],
+	hidden: null,
+	rights: { manage: false, moveHome: false, addToCampaign: false },
+	sections,
+	backlinks,
+});
+
+/** Types into the CodeMirror editor of a region. */
+async function typeMarkdown(region: HTMLElement, text: string) {
+	await waitFor(() => expect(region.querySelector(".cm-content")).not.toBeNull());
+	const content = region.querySelector(".cm-content") as HTMLElement;
+	const view = EditorView.findFromDOM(content);
+	act(() => {
+		view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+	});
+}
+
+describe("sections (E5.4, E5.5)", () => {
+	test("renders Markdown with live links, missing pages offered for creation", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page(
+						[
+							section({
+								id: "s0",
+								kind: "header",
+								markdown: "**Old** mill by [[Tower]] and [[Ghost]].",
+								links: { tower: { pageId: "p2", campaignId: "c1" } },
+							}),
+						],
+						[{ pageId: "p3", title: "Journal", campaignId: "c1" }],
+					),
+				),
+		});
+		const { router } = renderApp("/campaigns/c1/pages/p1");
+		const intro = await screen.findByRole("region", { name: "Introduction" });
+		expect(within(intro).getByText("Old").tagName).toBe("STRONG");
+		expect(intro.textContent).toContain("Ghost (not created yet)");
+		const backlinks = screen.getByRole("region", { name: "Linked from" });
+		expect(within(backlinks).getByRole("link", { name: "Journal" }).getAttribute("href")).toBe(
+			"/campaigns/c1/pages/p3",
+		);
+		await userEvent.click(within(intro).getByRole("link", { name: "Ghost" }));
+		expect(await screen.findByRole("heading", { name: "Create “Ghost”?" })).toBeTruthy();
+		expect(router.state.location.pathname).toBe("/campaigns/c1/new-page");
+	});
+
+	test("anyone who reads the page adds a section, optionally hidden, with a preview", async () => {
+		const api = fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () => json(page([section({ id: "s0", kind: "header" })])),
+			"GET /api/campaigns/c1/pages": () =>
+				json({ pages: [{ id: "p2", title: "Tower", hidden: false }] }),
+			"POST /api/campaigns/c1/pages/p1/sections": () => json({ id: "s9" }, 201),
+		});
+		const { logger } = renderApp("/campaigns/c1/pages/p1");
+		await userEvent.click(await screen.findByRole("button", { name: "Add a section" }));
+		const editor = screen.getByRole("region", { name: "New section" });
+		await userEvent.type(within(editor).getByLabelText("Section title"), "Rumours");
+		await userEvent.click(within(editor).getByRole("checkbox", { name: /Hidden/ }));
+		await typeMarkdown(editor, "See [[Tower]]");
+		const preview = within(editor).getByRole("region", { name: "Preview" });
+		expect(within(preview).getByRole("link", { name: "Tower" }).getAttribute("href")).toBe(
+			"/campaigns/c1/pages/p2",
+		);
+		await userEvent.click(within(editor).getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(api.calls.find((c) => c.method === "POST")?.body).toEqual({
+				title: "Rumours",
+				markdown: "See [[Tower]]",
+				visibility: "hidden",
+			}),
+		);
+		await waitFor(() => expect(screen.queryByRole("region", { name: "New section" })).toBeNull());
+		expect(logger.entries.some((e) => e.event === "wiki.section_add_saved")).toBe(true);
+	});
+
+	test("editing saves with the version it started from; a conflict is explained; cancel closes", async () => {
+		let saved = 0;
+		const api = fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page([
+						section({
+							title: "Notes",
+							markdown: "old",
+							version: 4,
+							rights: { ...rights, edit: true },
+						}),
+					]),
+				),
+			"PUT /api/campaigns/c1/sections/s1": () => {
+				saved += 1;
+				return saved === 1 ? apiError("common.conflict", 409) : noContent();
+			},
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		const editor = screen.getByRole("region", { name: "Editing Notes" });
+		await typeMarkdown(editor, "new");
+		await userEvent.click(within(editor).getByRole("button", { name: "Save" }));
+		expect((await within(editor).findByRole("alert")).textContent).toContain(
+			"changed this at the same time",
+		);
+		await userEvent.click(within(editor).getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(screen.queryByRole("region", { name: "Editing Notes" })).toBeNull());
+		expect(api.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+			{ title: "Notes", markdown: "new", version: 4 },
+			{ title: "Notes", markdown: "new", version: 4 },
+		]);
+		await userEvent.click(screen.getByRole("button", { name: "Edit Notes" }));
+		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("region", { name: "Editing Notes" })).toBeNull();
+	});
+
+	test("sections move up and down for those allowed; the header has no title field", async () => {
+		const api = fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page([
+						section({ id: "s0", kind: "header", rights: { ...rights, edit: true } }),
+						section({ id: "s1", title: "One", rights: { ...rights, reorder: true } }),
+						section({ id: "s2", title: "Two", rights: { ...rights, reorder: true } }),
+					]),
+				),
+			"PUT /api/campaigns/c1/sections/s2/position": () => noContent(),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		expect(await screen.findByRole("button", { name: "Move One down" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Move One up" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Move Two down" })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: "Move Two up" }));
+		await waitFor(() =>
+			expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ direction: "up" }),
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Edit Introduction" }));
+		const editor = screen.getByRole("region", { name: "Editing Introduction" });
+		expect(within(editor).queryByLabelText("Section title")).toBeNull();
+	});
+});
+
+describe("creating a page from a link (E5.8)", () => {
+	test("creates it in the current campaign and opens it", async () => {
+		const api = fakeApi({
+			...signedInAs(player),
+			"POST /api/campaigns/c1/pages": () => json({ id: "p7", title: "Ghost", hidden: false }, 201),
+			"GET /api/campaigns/c1/pages/p7": () => json({ ...page([]), id: "p7", title: "Ghost" }),
+		});
+		const { router } = renderApp("/campaigns/c1/new-page?title=Ghost");
+		await userEvent.click(await screen.findByRole("button", { name: "Create page" }));
+		expect(await screen.findByRole("heading", { name: "Ghost", level: 1 })).toBeTruthy();
+		expect(router.state.location.pathname).toBe("/campaigns/c1/pages/p7");
+		expect(api.calls.find((c) => c.method === "POST")?.body).toEqual({ title: "Ghost" });
+	});
+
+	test("a taken title is explained", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"POST /api/campaigns/c1/pages": () => apiError("page.title_taken", 409),
+		});
+		renderApp("/campaigns/c1/new-page?title=Vault");
+		await userEvent.click(await screen.findByRole("button", { name: "Create page" }));
+		expect((await screen.findByRole("alert")).textContent).toContain("already has that title");
+	});
+});

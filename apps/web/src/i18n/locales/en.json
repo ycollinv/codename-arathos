@@ -303,6 +303,26 @@
 		"addTo": "Add to {{campaign}}",
 		"addTitle": "Add this page to {{campaign}}?",
 		"addBody": "Members of {{campaign}} will see its revealed content. Hidden content stays with its home campaign.",
-		"addConfirm": "Add page"
+		"addConfirm": "Add page",
+		"introduction": "Introduction",
+		"edit": "Edit {{name}}",
+		"editing": "Editing {{name}}",
+		"moveUp": "Move {{name}} up",
+		"moveDown": "Move {{name}} down",
+		"addSection": "Add a section",
+		"newSection": "New section",
+		"sectionTitle": "Section title",
+		"startHidden": "Hidden (only you and your DMs see it)",
+		"markdown": "Markdown",
+		"preview": "Preview",
+		"save": "Save",
+		"backlinks": "Linked from",
+		"noBacklinks": "No pages link here yet.",
+		"notCreated": "(not created yet)"
+	},
+	"newPage": {
+		"title": "Create “{{title}}”?",
+		"body": "This page hasn't been created yet. Create it in this campaign?",
+		"create": "Create page"
 	}
 }

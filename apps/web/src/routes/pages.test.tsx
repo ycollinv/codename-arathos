@@ -9,24 +9,38 @@ afterEach(() => vi.unstubAllGlobals());
 
 const summary = { id: "c1", name: "Ashfall", role: "player", live: false };
 const rights = { manage: false, moveHome: false, addToCampaign: false };
-const page = (overrides: Partial<PageView> = {}): PageView => ({
-	id: "p1",
-	title: "The Old Mill",
-	campaigns: [{ id: "c1", name: "Ashfall" }],
+type Loose = Record<string, unknown>;
+const sectionDefaults = (o: Loose) => ({
+	version: 1,
+	links: {},
 	hidden: null,
-	rights,
-	sections: [
-		{
-			id: "s0",
-			kind: "header",
-			title: "",
-			markdown: "A ruined mill.",
-			hidden: null,
-			rights: { manage: false, moveHome: false },
-		},
-	],
-	...overrides,
+	title: "",
+	markdown: "",
+	kind: "section",
+	...o,
+	rights: {
+		manage: false,
+		moveHome: false,
+		edit: false,
+		reorder: false,
+		...(o["rights"] as Loose),
+	},
 });
+const page = (overrides: Loose = {}): PageView =>
+	({
+		id: "p1",
+		title: "The Old Mill",
+		campaigns: [{ id: "c1", name: "Ashfall" }],
+		hidden: null,
+		rights,
+		backlinks: [],
+		...overrides,
+		sections: (
+			(overrides["sections"] as Loose[] | undefined) ?? [
+				{ id: "s0", kind: "header", markdown: "A ruined mill." },
+			]
+		).map(sectionDefaults),
+	}) as unknown as PageView;
 
 describe("campaign pages list (E5.1)", () => {
 	test("lists readable pages with hidden marks, and creating one opens it", async () => {
@@ -86,7 +100,7 @@ describe("a page", () => {
 							{ id: "c2", name: "Brightwater" },
 						],
 						sections: [
-							...page().sections,
+							{ id: "s0", kind: "header", markdown: "A ruined mill." },
 							{
 								id: "s1",
 								kind: "section",

@@ -1,11 +1,13 @@
 import {
 	adminPagesResponseSchema,
 	type CorrelationId,
+	type CreateSectionRequest,
 	campaignChoicesResponseSchema,
 	listPagesResponseSchema,
 	pageSummarySchema,
 	pageViewSchema,
 	shareCandidatesResponseSchema,
+	type UpdateSectionRequest,
 	type Visibility,
 } from "@arathos/shared";
 import { queryOptions } from "@tanstack/react-query";
@@ -122,5 +124,38 @@ export const adminRemoveCampaign = (
 ) =>
 	apiRequest(`/api/admin/pages/${enc(pageId)}/campaigns/${enc(campaignId)}`, noContent, {
 		init: { method: "DELETE" },
+		...withId(correlationId),
+	});
+
+export const createSection = (
+	campaignId: string,
+	pageId: string,
+	body: CreateSectionRequest,
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`${pagesPath(campaignId)}/${enc(pageId)}/sections`, z.object({ id: z.string() }), {
+		init: json("POST", body),
+		...withId(correlationId),
+	});
+
+export const updateSection = (
+	campaignId: string,
+	sectionId: string,
+	body: UpdateSectionRequest,
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`/api/campaigns/${enc(campaignId)}/sections/${enc(sectionId)}`, noContent, {
+		init: json("PUT", body),
+		...withId(correlationId),
+	});
+
+export const moveSection = (
+	campaignId: string,
+	sectionId: string,
+	direction: "up" | "down",
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`/api/campaigns/${enc(campaignId)}/sections/${enc(sectionId)}/position`, noContent, {
+		init: json("PUT", { direction }),
 		...withId(correlationId),
 	});

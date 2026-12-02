@@ -28,6 +28,7 @@ const SECRETS = {
 	sharedWithPlayerA: "MARK-shared-with-player-a",
 	laterHidden: "MARK-hidden-after-reveal",
 	homeBSecret: "MARK-home-b-secret",
+	linkingSecret: "MARK-hidden-section-with-a-link",
 } as const;
 
 const ALLOWED: Partial<Record<Person, string[]>> = {
@@ -40,6 +41,7 @@ const ALLOWED: Partial<Record<Person, string[]>> = {
 const neverReadable = new Map<Person, Set<string>>();
 const knownPages: { campaignId: string; pageId: string }[] = [];
 const knownSections: { campaignId: string; sectionId: string }[] = [];
+let tavern = "";
 
 async function connect(who: Person) {
 	const url = new URL(`/api/ws?as=${w.id(who)}`, server.url);
@@ -128,13 +130,31 @@ beforeAll(async () => {
 	});
 	await hide("dmA", a, "sections", rumour);
 
-	for (const pageId of [hiddenPage, notes, letters, atlas, later]) {
+	// E5.8: a revealed section links to a hidden page; a hidden section links to a revealed one.
+	t.campaigns.updateSettings(a, w.id("dmA"), { newPageVisibility: "hidden" });
+	const vault = await w.createPage("dmA", a, "Vault");
+	t.campaigns.updateSettings(a, w.id("dmA"), { newPageVisibility: "revealed" });
+	const journal = await w.createPage("playerA2", a, "Journal");
+	t.pages.addSection(a, journal, w.id("playerA2"), {
+		title: "Rumours",
+		markdown: "They whisper of [[Vault]].",
+		visibility: "revealed",
+	});
+	tavern = await w.createPage("playerA", a, "Tavern");
+	const plots = await w.createPage("dmA", a, "Plots");
+	t.pages.addSection(a, plots, w.id("dmA"), {
+		title: "Plot",
+		markdown: `${SECRETS.linkingSecret} [[Tavern]]`,
+		visibility: "hidden",
+	});
+
+	for (const pageId of [hiddenPage, notes, letters, atlas, later, vault, journal, tavern, plots]) {
 		for (const campaignId of [a, b, w.campaigns.c]) knownPages.push({ campaignId, pageId });
 	}
 	for (const sectionId of [private2, letter, homeA, homeB, rumour]) {
 		for (const campaignId of [a, b]) knownSections.push({ campaignId, sectionId });
 	}
-	for (const who of PLAYERS) neverReadable.set(who, new Set([hiddenPage]));
+	for (const who of PLAYERS) neverReadable.set(who, new Set([hiddenPage, vault]));
 
 	await Bun.sleep(50);
 });
@@ -215,6 +235,17 @@ describe("no secret reaches a player", () => {
 });
 
 describe("the view itself", () => {
+	test("backlinks come only from sections the viewer can read (E5.8)", async () => {
+		const backlinks = async (who: Person) =>
+			(
+				(await (
+					await w.api(who).get(`/campaigns/${w.campaigns.a}/pages/${tavern}`)
+				).json()) as PageView
+			).backlinks;
+		expect(await backlinks("playerA")).toEqual([]);
+		expect((await backlinks("dmA")).map((b) => b.title)).toEqual(["Plots"]);
+	});
+
 	test("a hidden section's DM of another campaign sees the page but not A's secrets (E6.7)", async () => {
 		const atlas = knownPages.find((p) => p.campaignId === w.campaigns.b)?.pageId;
 		const views = await Promise.all(

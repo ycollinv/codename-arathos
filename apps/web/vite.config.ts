@@ -17,6 +17,9 @@ export default defineConfig({
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,
+		// The editor's language modes (~560 kB) load only when someone opens an editor;
+		// every chunk a reader downloads stays well under 500 kB.
+		chunkSizeWarningLimit: 600,
 		rolldownOptions: {
 			output: {
 				// Libraries change less often than app code: separate files stay cached
@@ -31,6 +34,20 @@ export default defineConfig({
 						},
 						{ name: "i18n", test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
 						{ name: "zod", test: /node_modules[\\/]zod[\\/]/ },
+						{
+							name: "codemirror-languages",
+							test: /node_modules[\\/]@codemirror[\\/]lang-[^\\/]+[\\/]/,
+						},
+						{
+							name: "codemirror",
+							test: /node_modules[\\/](@codemirror|codemirror|crelt|style-mod|w3c-keyname)[\\/]/,
+						},
+						{ name: "lezer", test: /node_modules[\\/]@lezer[\\/]/ },
+
+						{
+							name: "markdown",
+							test: /node_modules[\\/](unified|remark-[^\\/]+|rehype-[^\\/]+|micromark[^\\/]*|mdast-[^\\/]+|hast-[^\\/]+|unist-[^\\/]+|vfile[^\\/]*|[^\\/]*markdown-table|property-information|decode-named-character-reference|character-entities[^\\/]*|devlop|trough|bail|is-plain-obj|ccount|longest-streak|zwitch|space-separated-tokens|comma-separated-tokens|style-to-js|style-to-object|inline-style-parser|estree-util-[^\\/]+|trim-lines|html-url-attributes)[\\/]/,
+						},
 					],
 				},
 			},

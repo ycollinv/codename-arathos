@@ -30,6 +30,7 @@ import { AdminUsers } from "../routes/admin/AdminUsers.tsx";
 import { Campaign } from "../routes/Campaign.tsx";
 import { CampaignSettings } from "../routes/CampaignSettings.tsx";
 import { Home } from "../routes/Home.tsx";
+import { NewPage } from "../routes/NewPage.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
 import { Page } from "../routes/Page.tsx";
 import { ResetPassword } from "../routes/ResetPassword.tsx";
@@ -200,6 +201,12 @@ const pageRoute = createRoute({
 	path: "/campaigns/$campaignId/pages/$pageId",
 	component: Page,
 });
+const newPageRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/campaigns/$campaignId/new-page",
+	validateSearch: z.object({ title: z.string().optional() }),
+	component: NewPage,
+});
 const accountRoute = createRoute({
 	getParentRoute: () => signedInRoute,
 	path: "/account",
@@ -289,6 +296,7 @@ const routeTree = rootRoute.addChildren([
 		campaignRoute,
 		campaignSettingsRoute,
 		pageRoute,
+		newPageRoute,
 		adminRoute.addChildren([
 			adminIndexRoute,
 			adminUsersRoute,
