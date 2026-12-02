@@ -35,3 +35,4 @@ records _why_ a choice was made and what it rules out.
 | [0017](0017-docker-image-and-deployment.md)     | Docker image and deployment                                    | Accepted |
 | [0018](0018-campaigns-and-members.md)           | Campaign names, member search and the admin as member          | Accepted |
 | [0019](0019-realtime-core.md)                   | Realtime core: hybrid writes, topics and connection lifecycle  | Accepted |
+| [0020](0020-pages-and-projection.md)            | Pages, titles, addresses and projection                        | Accepted |

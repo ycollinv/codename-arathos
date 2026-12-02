@@ -34,6 +34,13 @@ export const ERROR_STATUS = {
 	"campaign.last_dm": 409,
 	"campaign.cannot_change_own_role": 409,
 	"campaign.cannot_remove_self": 409,
+	"page.title_taken": 409,
+	"page.already_in_campaign": 409,
+	"page.last_campaign": 409,
+	"page.not_hidden": 409,
+	"page.home_not_allowed": 400,
+	"page.share_not_allowed": 400,
+	"page.header_follows_page": 400,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

@@ -14,6 +14,7 @@ import { createLogger, errorFields, type Logger } from "./logging/logger.ts";
 import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { PageService } from "./wiki/pages.ts";
 
 const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
@@ -84,6 +85,7 @@ export async function startServer(
 		campaigns,
 		members,
 		realtime,
+		pages: new PageService({ db, logger, campaigns, realtime }),
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.

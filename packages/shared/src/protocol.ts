@@ -111,4 +111,6 @@ export function topic(kind: "campaign" | "page" | "live" | "user", id: string): 
 /** Live update payloads for the campaign and user topics (milestone 3.1). */
 export const CAMPAIGN_UPDATED = "campaign.updated";
 export const CAMPAIGN_MEMBERS_CHANGED = "campaign.members_changed";
+/** Something on a wiki page changed; sent only to people who can read it (ADR 0020). */
+export const WIKI_PAGE_CHANGED = "wiki.page_changed";
 export const USER_CAMPAIGNS_CHANGED = "user.campaigns_changed";

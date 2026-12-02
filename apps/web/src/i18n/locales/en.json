@@ -80,6 +80,15 @@
 			"last_dm": "A campaign needs at least one DM.",
 			"cannot_change_own_role": "You can't change your own role.",
 			"cannot_remove_self": "You can't remove yourself from a campaign."
+		},
+		"page": {
+			"title_taken": "A page in this campaign already has that title.",
+			"already_in_campaign": "The page is already in that campaign.",
+			"last_campaign": "A page needs at least one campaign.",
+			"not_hidden": "The home campaign can only change while the content is hidden.",
+			"home_not_allowed": "Choose one of the page's campaigns that you belong to.",
+			"share_not_allowed": "You can share only with members of the page's campaigns.",
+			"header_follows_page": "The header section follows its page and can't be hidden separately."
 		}
 	},
 	"nav": {
@@ -97,7 +106,8 @@
 		"password": "Password",
 		"currentPassword": "Current password",
 		"newPassword": "New password",
-		"campaignName": "Campaign name"
+		"campaignName": "Campaign name",
+		"pageTitle": "Page title"
 	},
 	"validation": {
 		"required": "This field is required.",
@@ -150,7 +160,8 @@
 			"users": "Users",
 			"invites": "Invites",
 			"logs": "Logs",
-			"backup": "Backup"
+			"backup": "Backup",
+			"pages": "Pages"
 		},
 		"users": {
 			"title": "Users",
@@ -213,6 +224,16 @@
 			"confirmTitle": "Replace all data?",
 			"confirmBody": "All current campaigns, pages, accounts and images will be replaced by the backup's. This can't be undone. Everyone will be signed out.",
 			"confirm": "Replace all data"
+		},
+		"pages": {
+			"title": "Pages",
+			"intro": "Page titles and their campaigns. Page content is never shown here.",
+			"none": "No pages yet.",
+			"campaignsOf": "Campaigns of {{title}}",
+			"removeFrom": "Remove {{campaign}} from {{title}}",
+			"removeTitle": "Remove {{campaign}} from “{{title}}”?",
+			"removeBody": "Members of {{campaign}} lose access to this page unless another of its campaigns grants it. Hidden content keeps its home campaign.",
+			"remove": "Remove campaign"
 		}
 	},
 	"oneTimeLink": {
@@ -255,6 +276,33 @@
 		"findAccount": "Find an account by username",
 		"noAccounts": "No matching accounts.",
 		"results": "Matching accounts",
-		"add": "Add {{username}}"
+		"add": "Add {{username}}",
+		"pages": "Pages",
+		"noPages": "No pages yet.",
+		"createPage": "Create page"
+	},
+	"page": {
+		"campaigns": "Campaigns: {{names}}",
+		"noSections": "No sections yet.",
+		"untitledSection": "Untitled section",
+		"hidden": "Hidden",
+		"hiddenForDm": "Owner: {{owner}} · Home campaign: {{campaign}}",
+		"hiddenMine": "Visible to you and your DMs in {{campaign}}.",
+		"hiddenShared": "Shared with you · Home campaign: {{campaign}}",
+		"hide": "Hide {{name}}",
+		"reveal": "Reveal {{name}}",
+		"moveHome": "Move {{name}} to {{campaign}}",
+		"shareList": "Shared with (for {{name}})",
+		"sharedWithNobody": "Not shared with anyone.",
+		"shareWithSomeone": "Share with someone",
+		"shareCandidates": "People you can share with",
+		"shareWith": "Share with {{username}}",
+		"unshare": "Stop sharing with {{username}}",
+		"addToCampaign": "Add to another campaign",
+		"noOtherCampaigns": "There are no other campaigns.",
+		"addTo": "Add to {{campaign}}",
+		"addTitle": "Add this page to {{campaign}}?",
+		"addBody": "Members of {{campaign}} will see its revealed content. Hidden content stays with its home campaign.",
+		"addConfirm": "Add page"
 	}
 }

@@ -1,8 +1,8 @@
-import type { Member } from "@arathos/shared";
+import { type Member, PAGE_TITLE_MAX } from "@arathos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
-import { useState } from "react";
-import { Button } from "react-aria-components";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useRef, useState } from "react";
+import { Button, Form } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
@@ -20,6 +20,8 @@ import {
 	membersQuery,
 	removeMember,
 } from "../lib/campaigns.ts";
+import { createPage, pagesQuery } from "../lib/pages.ts";
+import { formValues } from "../lib/validation.ts";
 import { NotFound } from "./NotFound.tsx";
 
 /** A campaign: its members for everyone in it (E3.5); adding, roles and removal for DMs (E3.3–E3.6). */
@@ -46,9 +48,74 @@ export function Campaign() {
 					{t("campaign.settings")}
 				</Link>
 			)}
+			<Pages campaignId={campaignId} />
 			<Members campaignId={campaignId} isDm={isDm} />
 			{isDm && <AddMember campaignId={campaignId} />}
 		</>
+	);
+}
+
+/** The campaign's pages the viewer may read, and creating one (E5.1). */
+function Pages({ campaignId }: { campaignId: string }) {
+	const { t } = useTranslation();
+	const logger = useLogger();
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	const form = useRef<HTMLFormElement>(null);
+	const pages = useQuery(pagesQuery(campaignId));
+	const create = useMutation({
+		mutationFn: (title: string) =>
+			createPage(campaignId, title, logger.action("wiki.page_create_submitted", { campaignId })),
+		onSuccess: (page) => {
+			form.current?.reset();
+			void queryClient.invalidateQueries({ queryKey: pagesQuery(campaignId).queryKey });
+			void navigate({
+				to: "/campaigns/$campaignId/pages/$pageId",
+				params: { campaignId, pageId: page.id },
+			});
+		},
+	});
+
+	return (
+		<section aria-labelledby="pages-heading">
+			<h2 id="pages-heading">{t("campaign.pages")}</h2>
+			{pages.isPending && <Loading />}
+			{pages.isError && <ErrorMessage error={pages.error} onRetry={() => void pages.refetch()} />}
+			{pages.isSuccess && pages.data.length === 0 && <p>{t("campaign.noPages")}</p>}
+			{pages.isSuccess && pages.data.length > 0 && (
+				<ul aria-label={t("campaign.pages")}>
+					{pages.data.map((page) => (
+						<li key={page.id}>
+							<Link
+								to="/campaigns/$campaignId/pages/$pageId"
+								params={{ campaignId, pageId: page.id }}
+							>
+								{page.title}
+							</Link>
+							{page.hidden && <> ({t("page.hidden")})</>}
+						</li>
+					))}
+				</ul>
+			)}
+			<Form
+				ref={form}
+				onSubmit={(event) => {
+					event.preventDefault();
+					create.mutate(formValues(event.currentTarget, "title").title);
+				}}
+			>
+				<TextInput
+					name="title"
+					label={t("fields.pageTitle")}
+					maxLength={PAGE_TITLE_MAX}
+					validate={(value) => (value.trim() === "" ? t("validation.required") : undefined)}
+				/>
+				{create.isError && <ErrorMessage error={create.error} />}
+				<Button type="submit" isPending={create.isPending}>
+					{t("campaign.createPage")}
+				</Button>
+			</Form>
+		</section>
 	);
 }
 

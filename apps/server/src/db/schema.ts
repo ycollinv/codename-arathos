@@ -171,3 +171,88 @@ export const processedCommands = sqliteTable(
 		index("processed_commands_created_at_idx").on(table.createdAt),
 	],
 );
+
+/**
+ * Wiki pages (E5). Visibility is `state`; the home campaign decides which DMs read hidden
+ * content (E5.13). `titleKey` is the lower-cased title, unique per campaign (ADR 0020).
+ */
+export const pages = sqliteTable("pages", {
+	id: text("id").primaryKey(),
+	ownerId: text("owner_id")
+		.notNull()
+		.references(() => users.id),
+	homeCampaignId: text("home_campaign_id")
+		.notNull()
+		.references(() => campaigns.id),
+	state: text("state", { enum: ["revealed", "hidden"] }).notNull(),
+	title: text("title").notNull(),
+	titleKey: text("title_key").notNull(),
+	thumbnailHash: text("thumbnail_hash"),
+	metadataJson: text("metadata_json").notNull().default("{}"),
+	version: integer("version").notNull().default(1),
+	createdAt: integer("created_at").notNull(),
+	updatedAt: integer("updated_at").notNull(),
+});
+
+/** The campaigns a page belongs to; members of any of them may read its revealed content. */
+export const pageCampaigns = sqliteTable(
+	"page_campaigns",
+	{
+		pageId: text("page_id")
+			.notNull()
+			.references(() => pages.id, { onDelete: "cascade" }),
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => campaigns.id, { onDelete: "cascade" }),
+		addedBy: text("added_by").references(() => users.id),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.pageId, table.campaignId] }),
+		index("page_campaigns_campaign_id_idx").on(table.campaignId),
+	],
+);
+
+/** A page's header section and its ordered sections; each is hidden, revealed and shared alone. */
+export const sections = sqliteTable(
+	"sections",
+	{
+		id: text("id").primaryKey(),
+		pageId: text("page_id")
+			.notNull()
+			.references(() => pages.id, { onDelete: "cascade" }),
+		kind: text("kind", { enum: ["header", "section"] }).notNull(),
+		position: integer("position").notNull(),
+		title: text("title").notNull().default(""),
+		markdown: text("markdown").notNull().default(""),
+		authorId: text("author_id")
+			.notNull()
+			.references(() => users.id),
+		homeCampaignId: text("home_campaign_id")
+			.notNull()
+			.references(() => campaigns.id),
+		state: text("state", { enum: ["revealed", "hidden"] }).notNull(),
+		version: integer("version").notNull().default(1),
+		createdAt: integer("created_at").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [index("sections_page_id_idx").on(table.pageId, table.position)],
+);
+
+/** Share lists (E6.3): who may read a hidden page or section besides its owner and DMs. */
+export const shares = sqliteTable(
+	"shares",
+	{
+		resourceKind: text("resource_kind", { enum: ["page", "section"] }).notNull(),
+		resourceId: text("resource_id").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		addedBy: text("added_by").references(() => users.id),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.resourceKind, table.resourceId, table.userId] })],
+);
+
+export type Page = typeof pages.$inferSelect;
+export type Section = typeof sections.$inferSelect;
