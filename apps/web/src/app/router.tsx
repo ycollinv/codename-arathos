@@ -25,11 +25,13 @@ import { Account } from "../routes/Account.tsx";
 import { AdminBackup } from "../routes/admin/AdminBackup.tsx";
 import { AdminInvites } from "../routes/admin/AdminInvites.tsx";
 import { AdminLogs } from "../routes/admin/AdminLogs.tsx";
+import { AdminPages } from "../routes/admin/AdminPages.tsx";
 import { AdminUsers } from "../routes/admin/AdminUsers.tsx";
 import { Campaign } from "../routes/Campaign.tsx";
 import { CampaignSettings } from "../routes/CampaignSettings.tsx";
 import { Home } from "../routes/Home.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
+import { Page } from "../routes/Page.tsx";
 import { ResetPassword } from "../routes/ResetPassword.tsx";
 import { SignIn } from "../routes/SignIn.tsx";
 import { useLogger } from "./logger-context.tsx";
@@ -193,6 +195,11 @@ const campaignSettingsRoute = createRoute({
 	path: "/campaigns/$campaignId/settings",
 	component: CampaignSettings,
 });
+const pageRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/campaigns/$campaignId/pages/$pageId",
+	component: Page,
+});
 const accountRoute = createRoute({
 	getParentRoute: () => signedInRoute,
 	path: "/account",
@@ -205,6 +212,7 @@ function AdminLayout() {
 			<nav aria-label={t("admin.nav.label")}>
 				<Link to="/admin/users">{t("admin.nav.users")}</Link>{" "}
 				<Link to="/admin/invites">{t("admin.nav.invites")}</Link>{" "}
+				<Link to="/admin/pages">{t("admin.nav.pages")}</Link>{" "}
 				<Link to="/admin/logs">{t("admin.nav.logs")}</Link>{" "}
 				<Link to="/admin/backup">{t("admin.nav.backup")}</Link>
 			</nav>
@@ -238,6 +246,11 @@ const adminInvitesRoute = createRoute({
 	getParentRoute: () => adminRoute,
 	path: "/invites",
 	component: AdminInvites,
+});
+const adminPagesRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/pages",
+	component: AdminPages,
 });
 const adminLogsRoute = createRoute({
 	getParentRoute: () => adminRoute,
@@ -275,10 +288,12 @@ const routeTree = rootRoute.addChildren([
 		accountRoute,
 		campaignRoute,
 		campaignSettingsRoute,
+		pageRoute,
 		adminRoute.addChildren([
 			adminIndexRoute,
 			adminUsersRoute,
 			adminInvitesRoute,
+			adminPagesRoute,
 			adminLogsRoute,
 			adminBackupRoute,
 		]),

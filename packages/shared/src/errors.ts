@@ -38,6 +38,13 @@ export const ERROR_CODES = [
 	"campaign.last_dm",
 	"campaign.cannot_change_own_role",
 	"campaign.cannot_remove_self",
+	"page.title_taken",
+	"page.already_in_campaign",
+	"page.last_campaign",
+	"page.not_hidden",
+	"page.home_not_allowed",
+	"page.share_not_allowed",
+	"page.header_follows_page",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

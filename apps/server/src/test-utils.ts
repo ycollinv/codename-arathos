@@ -17,6 +17,7 @@ import { createLogger } from "./logging/logger.ts";
 import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { PageService } from "./wiki/pages.ts";
 
 export const MIGRATIONS_FOLDER = resolve(import.meta.dir, "../drizzle");
 
@@ -58,6 +59,7 @@ export interface TestApp {
 	campaigns: CampaignService;
 	members: MemberService;
 	realtime: RealtimeHub;
+	pages: PageService;
 	/** The data folder (database and assets). */
 	dataDir: string;
 	/** Set to true to simulate a live session. */
@@ -86,6 +88,7 @@ export function createTestApp(
 	const users = new UserAdmin({ db, logger, now, realtime });
 	const campaigns = new CampaignService({ db, logger, now, realtime });
 	const members = new MemberService({ db, logger, campaigns, now, realtime });
+	const pages = new PageService({ db, logger, campaigns, now, realtime });
 	registerCoreTopics(realtime, { campaigns, members });
 	const live = { running: false };
 	const app = createApp({
@@ -94,6 +97,7 @@ export function createTestApp(
 		campaigns,
 		members,
 		realtime,
+		pages,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running,
@@ -113,6 +117,7 @@ export function createTestApp(
 		campaigns,
 		members,
 		realtime,
+		pages,
 		dataDir: dir.path,
 		live,
 		out,
