@@ -3,6 +3,7 @@
  * Zod schemas, protocol types and error codes live here.
  */
 
+export * from "./admin.ts";
 export * from "./api.ts";
 export * from "./auth.ts";
 export * from "./correlation.ts";

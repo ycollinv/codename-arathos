@@ -28,5 +28,7 @@ records _why_ a choice was made and what it rules out.
 | [0010](0010-repository-workflow-and-tooling.md) | Repository workflow and tooling                                | Accepted |
 | [0011](0011-hosting-and-updates.md)             | Docker image on GHCR, exposed through Tailscale Funnel         | Accepted |
 | [0012](0012-public-repository.md)               | Public repository                                              | Accepted |
-| [0013](0013-server-and-web-conventions.md)      | Server and web app conventions                                 | Proposed |
-| [0014](0014-accounts-and-web-security.md)       | Accounts and web security details                              | Proposed |
+| [0013](0013-server-and-web-conventions.md)      | Server and web app conventions                                 | Accepted |
+| [0014](0014-accounts-and-web-security.md)       | Accounts and web security details                              | Accepted |
+| [0015](0015-merging-and-review.md)              | Claude merges on green CI; review at gates                     | Accepted |
+| [0016](0016-admin-dashboard.md)                 | Admin dashboard: users, reset links, backups, logs             | Accepted |

@@ -21,7 +21,9 @@ anything they cover.
   the commit on `main`.
 - **Tests ship with the code.** Unit and integration tests in the same pull request.
   Coverage thresholds (80% lines and functions per package) may only go up.
-- **CI must be green** before asking for review. Yannik merges, or says to merge.
+- **CI must be green**, then Claude squash-merges its own pull request, ticks the stories
+  and starts the next milestone (Yannik's standing approval, ADR 0015). Yannik reviews at
+  each roadmap gate. If CI doesn't run, don't merge: say so.
 - **After a merge**, tick the story's acceptance criteria in the user stories doc.
 
 ## Non-negotiables from the spec
@@ -51,7 +53,8 @@ docs/adr/           architecture decision records
 Workspace packages are imported as TypeScript source; only the apps build.
 
 Server: `src/http/` (Hono app, routes, sessions and CSRF, error codes, static serving),
-`src/auth/` (accounts, sessions, invites, rate limits), `src/db/` (schema, client,
+`src/auth/` (accounts, sessions, invites, rate limits), `src/admin/` (user management,
+reset links, backups, log queries), `src/db/` (schema, client,
 migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table),
 `src/cli/` (commands such as `create-admin`).
 Web: `src/app/` (router and route guards, providers), `src/routes/` (pages),

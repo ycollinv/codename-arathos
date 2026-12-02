@@ -5,7 +5,8 @@
 	},
 	"common": {
 		"loading": "Loading…",
-		"retry": "Try again"
+		"retry": "Try again",
+		"cancel": "Cancel"
 	},
 	"home": {
 		"title": "Arathos",
@@ -45,17 +46,30 @@
 			"used": "This invite link has already been used.",
 			"revoked": "This invite link was revoked.",
 			"not_pending": "This invite can no longer be revoked."
+		},
+		"admin": {
+			"cannot_disable_admin": "Admin accounts can't be disabled."
+		},
+		"reset": {
+			"not_found": "This reset link isn't valid.",
+			"expired": "This reset link has expired. Ask the admin for a new one.",
+			"used": "This reset link has already been used."
+		},
+		"backup": {
+			"invalid": "That file isn't a valid backup. Nothing was changed.",
+			"too_new": "That backup comes from a newer version of Arathos. Update first. Nothing was changed.",
+			"session_live": "A live session is running. End it before restoring."
 		}
 	},
 	"nav": {
 		"label": "Main",
 		"home": "Home",
 		"account": "Account",
-		"invites": "Invites",
 		"signOut": "Sign out",
 		"accountMenu": "Signed in as {{username}}",
 		"switchTo": "Switch to {{username}}",
-		"addAccount": "Add another account"
+		"addAccount": "Add another account",
+		"admin": "Admin"
 	},
 	"fields": {
 		"username": "Username",
@@ -95,8 +109,6 @@
 			"create": "Create invite link",
 			"newLink": "New invite link",
 			"shownOnce": "Copy it now: it is shown only once and works for 24 hours.",
-			"copy": "Copy link",
-			"copied": "Copied.",
 			"empty": "No invites yet.",
 			"created": "Created",
 			"expires": "Expires",
@@ -110,6 +122,86 @@
 				"expired": "Expired",
 				"revoked": "Revoked"
 			}
+		},
+		"nav": {
+			"label": "Admin",
+			"users": "Users",
+			"invites": "Invites",
+			"logs": "Logs",
+			"backup": "Backup"
+		},
+		"users": {
+			"title": "Users",
+			"created": "Created",
+			"lastSignIn": "Last sign-in",
+			"never": "Never",
+			"statusHeader": "Status",
+			"actions": "Actions",
+			"status": {
+				"admin": "Admin",
+				"active": "Active",
+				"disabled": "Disabled"
+			},
+			"disable": "Disable {{username}}",
+			"enable": "Re-enable {{username}}",
+			"resetLink": "Reset link for {{username}}",
+			"resetLinkFor": "Password-reset link for {{username}}",
+			"resetShownOnce": "Copy it now: it is shown only once and works for 24 hours. Using it ends all of that user's sessions."
+		},
+		"logs": {
+			"title": "Logs",
+			"user": "User",
+			"anyone": "Anyone",
+			"level": "Level",
+			"anyLevel": "Any level",
+			"correlationId": "Correlation ID",
+			"sessionId": "Session",
+			"from": "From",
+			"to": "To",
+			"apply": "Filter",
+			"empty": "No log entries match.",
+			"time": "Time",
+			"source": "Source",
+			"event": "Event",
+			"details": "Details",
+			"older": "Load older entries",
+			"showCorrelation": "Show everything with correlation ID {{id}}",
+			"levels": {
+				"debug": "Debug",
+				"info": "Info",
+				"warn": "Warning",
+				"error": "Error",
+				"fatal": "Fatal"
+			},
+			"sources": {
+				"server": "Server",
+				"client": "Browser"
+			}
+		},
+		"backup": {
+			"title": "Backup",
+			"downloadTitle": "Download a backup",
+			"downloadBody": "One file with the database and all images. Safe to take while people are using the app.",
+			"download": "Download backup",
+			"restoreTitle": "Restore a backup",
+			"restoreBody": "Replaces all current data with the backup's. Logs are kept. Everyone, you included, is signed out afterwards.",
+			"choose": "Choose backup file",
+			"chosen": "Chosen: {{name}}",
+			"restore": "Restore…",
+			"confirmTitle": "Replace all data?",
+			"confirmBody": "All current campaigns, pages, accounts and images will be replaced by the backup's. This can't be undone. Everyone will be signed out.",
+			"confirm": "Replace all data"
 		}
+	},
+	"oneTimeLink": {
+		"copy": "Copy link",
+		"copied": "Copied."
+	},
+	"reset": {
+		"title": "Set a new password",
+		"intro": "Choose a new password for {{username}}.",
+		"submit": "Set password",
+		"done": "Your password is set. Sign in with it.",
+		"signIn": "Go to sign-in"
 	}
 }

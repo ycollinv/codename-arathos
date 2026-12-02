@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { LOG_RETENTION_DAYS } from "@arathos/shared";
+import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
 import type { Config } from "./config.ts";
@@ -69,6 +70,12 @@ export async function startServer(
 		auth,
 		limiters,
 		trustProxy: config.trustProxy,
+		db,
+		users: new UserAdmin({ db, logger }),
+		dataDir: config.dataDir,
+		migrationsFolder,
+		// Live sessions arrive in milestone 4.1; until then none can be running.
+		isAnySessionLive: () => false,
 	});
 	const server = Bun.serve({ hostname: config.host, port: config.port, fetch: app.fetch });
 	logger.info({ port: server.port, version: config.version }, "server.started");

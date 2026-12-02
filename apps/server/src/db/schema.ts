@@ -84,3 +84,28 @@ export const authSessions = sqliteTable(
 export type User = typeof users.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type AuthSession = typeof authSessions.$inferSelect;
+
+/** One-time password-reset links made by the admin (story E1.4). Only hashes are stored. */
+export const passwordResets = sqliteTable(
+	"password_resets",
+	{
+		id: text("id").primaryKey(),
+		tokenHash: text("token_hash").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		createdBy: text("created_by")
+			.notNull()
+			.references(() => users.id),
+		createdAt: integer("created_at").notNull(),
+		expiresAt: integer("expires_at").notNull(),
+		usedAt: integer("used_at"),
+		cancelledAt: integer("cancelled_at"),
+	},
+	(table) => [
+		uniqueIndex("password_resets_token_hash_idx").on(table.tokenHash),
+		index("password_resets_user_id_idx").on(table.userId),
+	],
+);
+
+export type PasswordReset = typeof passwordResets.$inferSelect;

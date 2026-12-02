@@ -29,6 +29,12 @@ under **Invites**. Create the first admin either way:
 
 Both do nothing once an admin exists.
 
+### Backups
+
+Admin → **Backup** downloads one `.tar.gz` with the database and all images; it is safe to
+take while people use the app. Restoring one replaces all data except the logs, signs
+everyone out, and works across versions (older backups are upgraded on restore).
+
 ### Migrations
 
 Database migrations run automatically at start-up. If one fails, the server stops and the

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import type { DestinationStream } from "pino";
+import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters, type RateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
 import { type Db, openDatabase } from "./db/client.ts";
@@ -48,6 +49,11 @@ export interface TestApp {
 	db: Db;
 	auth: AuthService;
 	limiters: RateLimiters;
+	users: UserAdmin;
+	/** The data folder (database and assets). */
+	dataDir: string;
+	/** Set to true to simulate a live session. */
+	live: { running: boolean };
 	/** Every log line, parsed. */
 	out: ReturnType<typeof memoryStream>;
 	/** The clock the app reads; move it forward to expire things. */
@@ -68,7 +74,14 @@ export function createTestApp(
 	const now = () => clock.now;
 	const auth = new AuthService({ db, logger, now });
 	const limiters = createRateLimiters(now);
+	const users = new UserAdmin({ db, logger, now });
+	const live = { running: false };
 	const app = createApp({
+		db,
+		users,
+		dataDir: dir.path,
+		migrationsFolder: MIGRATIONS_FOLDER,
+		isAnySessionLive: () => live.running,
 		logger,
 		version: "1.2.3",
 		auth,
@@ -81,6 +94,9 @@ export function createTestApp(
 		db,
 		auth,
 		limiters,
+		users,
+		dataDir: dir.path,
+		live,
 		out,
 		clock,
 		cleanup() {

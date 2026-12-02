@@ -1,6 +1,6 @@
 # 0014. Accounts and web security details
 
-- Status: Proposed (accepted when the milestone 1.3 pull request merges)
+- Status: Accepted (2026-12-02, with the milestone 1.3 pull request)
 - Date: 2026-12-02
 - Stories: E1.1, E1.2, E2.1–E2.5, E11.6
 - Refines: [0007](0007-accounts-and-sessions.md); amends one point of [0013](0013-server-and-web-conventions.md)

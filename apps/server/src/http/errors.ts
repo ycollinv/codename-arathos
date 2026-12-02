@@ -19,6 +19,13 @@ export const ERROR_STATUS = {
 	"invite.used": 410,
 	"invite.revoked": 410,
 	"invite.not_pending": 409,
+	"admin.cannot_disable_admin": 409,
+	"reset.not_found": 404,
+	"reset.expired": 410,
+	"reset.used": 410,
+	"backup.invalid": 400,
+	"backup.too_new": 400,
+	"backup.session_live": 409,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

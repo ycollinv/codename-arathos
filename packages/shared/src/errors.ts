@@ -23,6 +23,13 @@ export const ERROR_CODES = [
 	"invite.used",
 	"invite.revoked",
 	"invite.not_pending",
+	"admin.cannot_disable_admin",
+	"reset.not_found",
+	"reset.expired",
+	"reset.used",
+	"backup.invalid",
+	"backup.too_new",
+	"backup.session_live",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);
