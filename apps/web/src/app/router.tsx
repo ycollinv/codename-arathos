@@ -33,6 +33,7 @@ import { NotFound } from "../routes/NotFound.tsx";
 import { ResetPassword } from "../routes/ResetPassword.tsx";
 import { SignIn } from "../routes/SignIn.tsx";
 import { useLogger } from "./logger-context.tsx";
+import { useRealtime, useRealtimeStatus } from "./realtime-context.tsx";
 
 export interface RouterContext {
 	queryClient: QueryClient;
@@ -63,6 +64,24 @@ function Navigation() {
 		if (previous.current !== undefined && previous.current !== identity) void router.invalidate();
 		previous.current = identity;
 	}, [identity, router]);
+
+	// One WebSocket per tab, as this tab's account (E10.1). When the server closes it because
+	// the session ended (signed out elsewhere, password changed, account disabled), the tab
+	// goes to sign-in as if it had signed out here.
+	const realtime = useRealtime();
+	const userId = user?.id;
+	useEffect(() => {
+		if (userId === undefined) {
+			realtime.disconnect();
+			return;
+		}
+		realtime.connect(userId);
+		return realtime.onSignedOut(() => {
+			clearTabAccount();
+			queryClient.clear();
+			router.history.push("/sign-in");
+		});
+	}, [realtime, userId, queryClient, router]);
 
 	const signOutMutation = useMutation({
 		mutationFn: () => signOut(logger.action("auth.sign_out_pressed")),
@@ -113,6 +132,16 @@ function Navigation() {
 	);
 }
 
+/** Says so while the live connection is lost; it reconnects by itself (E10.2). */
+function ConnectionBanner() {
+	const { t } = useTranslation();
+	const status = useRealtimeStatus();
+	// A live region that is always there, so screen readers announce the message when it appears.
+	return (
+		<div aria-live="polite">{status === "reconnecting" ? t("realtime.reconnecting") : null}</div>
+	);
+}
+
 function RootLayout() {
 	const { t } = useTranslation();
 	return (
@@ -122,6 +151,7 @@ function RootLayout() {
 				<Link to="/">{t("app.name")}</Link>
 				<Navigation />
 			</header>
+			<ConnectionBanner />
 			<main id="main">
 				<Outlet />
 			</main>

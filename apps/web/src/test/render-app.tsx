@@ -5,6 +5,8 @@ import { createQueryClient } from "../app/query-client.ts";
 import { createAppRouter } from "../app/router.tsx";
 import { createI18n } from "../i18n/i18n.ts";
 import type { ClientLogger } from "../lib/logger.ts";
+import { RealtimeClient } from "../lib/realtime.ts";
+import { FakeSocket } from "./fake-socket.ts";
 
 /** A logger that keeps entries in memory. */
 export function memoryLogger(): ClientLogger & {
@@ -46,8 +48,19 @@ export function renderApp(path = "/") {
 		{ queryClient, logger },
 		createMemoryHistory({ initialEntries: [path] }),
 	);
+	const realtime = new RealtimeClient({
+		logger,
+		url: (userId) => `ws://test/api/ws?as=${userId}`,
+		WebSocket: FakeSocket as unknown as new (url: string) => WebSocket,
+	});
 	const view = render(
-		<App i18n={createI18n()} queryClient={queryClient} logger={logger} router={router} />,
+		<App
+			i18n={createI18n()}
+			queryClient={queryClient}
+			logger={logger}
+			router={router}
+			realtime={realtime}
+		/>,
 	);
-	return { ...view, logger, router, queryClient };
+	return { ...view, logger, router, queryClient, realtime };
 }

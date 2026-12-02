@@ -10,3 +10,4 @@ export * from "./campaigns.ts";
 export * from "./correlation.ts";
 export * from "./errors.ts";
 export * from "./logs.ts";
+export * from "./protocol.ts";

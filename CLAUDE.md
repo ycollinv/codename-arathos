@@ -57,9 +57,10 @@ Server: `src/http/` (Hono app, routes, sessions and CSRF, error codes, static se
 `src/auth/` (accounts, sessions, invites, rate limits), `src/admin/` (user management,
 reset links, backups, log queries), `src/db/` (schema, client,
 migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table),
-`src/cli/` (commands such as `create-admin`).
+`src/cli/` (commands such as `create-admin`), `src/campaigns/` (campaigns and members),
+`src/realtime/` (WebSocket hub, topics and the `/api/ws` route; ADR 0019).
 Web: `src/app/` (router and route guards, providers), `src/routes/` (pages),
-`src/components/`, `src/lib/` (API client and calls, client logger, validation),
+`src/components/`, `src/lib/` (API client and calls, realtime client, client logger, validation),
 `src/i18n/` (English strings).
 
 Tests: server tests build the whole app with `createTestApp()` from `src/test-utils.ts`
@@ -99,6 +100,9 @@ Run from the repository root:
 - One browser holds several accounts (ADR 0014): requests name theirs in the
   `x-arathos-account` header (`apiRequest` adds it) or, for images and the WebSocket,
   the `?as=<userId>` parameter. Never fall back to another account.
+- Changes others should see live publish to a topic through `Realtime` (injected into
+  services); content goes out only through a topic's projection. Session ends close
+  sockets (ADR 0019).
 - Schema changes: edit `apps/server/src/db/schema.ts`, run `db:generate`, commit the SQL.
 - Git hooks (lefthook): Biome on staged files before each commit, and a Conventional
   Commits check on each commit message.

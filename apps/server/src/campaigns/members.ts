@@ -1,10 +1,18 @@
-import { MEMBER_SEARCH_LIMIT, type Member, type Role } from "@arathos/shared";
+import {
+	CAMPAIGN_MEMBERS_CHANGED,
+	MEMBER_SEARCH_LIMIT,
+	type Member,
+	type Role,
+	topic,
+	USER_CAMPAIGNS_CHANGED,
+} from "@arathos/shared";
 import { and, eq, isNull, like, notInArray } from "drizzle-orm";
 import { usernameKey } from "../auth/crypto.ts";
 import type { Db } from "../db/client.ts";
 import { memberships, users } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import { noRealtime, type Realtime } from "../realtime/hub.ts";
 import type { CampaignService } from "./service.ts";
 
 const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
@@ -14,6 +22,7 @@ export interface MemberServiceDeps {
 	logger: Logger;
 	campaigns: CampaignService;
 	now?: () => number;
+	realtime?: Realtime;
 }
 
 /**
@@ -25,8 +34,10 @@ export class MemberService {
 	private readonly logger: Logger;
 	private readonly campaigns: CampaignService;
 	private readonly now: () => number;
+	private readonly realtime: Realtime;
 
 	constructor(deps: MemberServiceDeps) {
+		this.realtime = deps.realtime ?? noRealtime;
 		this.db = deps.db;
 		this.logger = deps.logger;
 		this.campaigns = deps.campaigns;
@@ -86,6 +97,7 @@ export class MemberService {
 			.values({ campaignId, userId, role: "player", addedBy: dmId, createdAt: this.now() })
 			.run();
 		this.logger.info({ campaignId, targetUserId: userId }, "campaign.member_added");
+		this.changed(campaignId, userId);
 		return { userId, username: user.username, role: "player" };
 	}
 
@@ -104,6 +116,7 @@ export class MemberService {
 				.run();
 		});
 		this.logger.info({ campaignId, targetUserId: userId, role }, "campaign.role_changed");
+		this.changed(campaignId, userId);
 	}
 
 	/**
@@ -122,6 +135,15 @@ export class MemberService {
 				.run();
 		});
 		this.logger.info({ campaignId, targetUserId: userId }, "campaign.member_removed");
+		// Removal ends access at once (E3.6): their subscription to the campaign is revoked.
+		this.realtime.recheck(topic("campaign", campaignId));
+		this.changed(campaignId, userId);
+	}
+
+	/** Tells the campaign's members, and the member concerned, that membership changed. */
+	private changed(campaignId: string, userId: string): void {
+		this.realtime.publish(topic("campaign", campaignId), CAMPAIGN_MEMBERS_CHANGED);
+		this.realtime.publish(topic("user", userId), USER_CAMPAIGNS_CHANGED);
 	}
 
 	/**

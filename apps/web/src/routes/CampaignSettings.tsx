@@ -8,6 +8,7 @@ import { useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button, Form, Label, Radio, RadioGroup } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
@@ -20,7 +21,10 @@ import { NotFound } from "./NotFound.tsx";
 export function CampaignSettings() {
 	const { campaignId } = useParams({ strict: false }) as { campaignId: string };
 	const settings = useQuery(campaignSettingsQuery(campaignId));
+	// Losing access, or the DM role, turns this page into the 404 page at once.
+	const revoked = useLiveCampaign(campaignId);
 
+	if (revoked) return <NotFound />;
 	if (settings.error instanceof ApiError && settings.error.code === "common.not_found")
 		return <NotFound />;
 	if (settings.isPending) return <Loading />;

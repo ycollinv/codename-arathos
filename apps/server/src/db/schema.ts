@@ -152,3 +152,22 @@ export const memberships = sqliteTable(
 
 export type Campaign = typeof campaigns.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
+
+/**
+ * Commands already applied, so a command resent after a dropped connection is answered
+ * from here instead of applied twice (story E10.3). Kept 24 hours.
+ */
+export const processedCommands = sqliteTable(
+	"processed_commands",
+	{
+		userId: text("user_id").notNull(),
+		commandId: text("command_id").notNull(),
+		resultJson: text("result_json"),
+		errorCode: text("error_code"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.commandId] }),
+		index("processed_commands_created_at_idx").on(table.createdAt),
+	],
+);

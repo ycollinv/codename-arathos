@@ -1,4 +1,5 @@
 import {
+	CLOSE_SIGNED_OUT,
 	type CreateResetLinkResponse,
 	type ListUsersResponse,
 	logQuerySchema,
@@ -15,6 +16,7 @@ import type { UserAdmin } from "../admin/users.ts";
 import type { RateLimiters } from "../auth/rate-limit.ts";
 import type { Db } from "../db/client.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { Realtime } from "../realtime/hub.ts";
 import { AppError } from "./errors.ts";
 import { clientIp, readJson } from "./security.ts";
 import { type AppEnv, currentAuth, requireAdmin } from "./session.ts";
@@ -29,6 +31,7 @@ export interface AdminRouteDeps {
 	dataDir: string;
 	migrationsFolder: string;
 	isAnySessionLive: () => boolean;
+	realtime: Realtime;
 }
 
 /** `/api/admin/*` (stories E1.3–E1.7) and the public `/api/password-resets/*`. */
@@ -103,6 +106,8 @@ export function adminRoutes(deps: AdminRouteDeps): Hono<AppEnv> {
 				},
 				bytes,
 			);
+			// Every session was deleted by the restore: their sockets close too.
+			deps.realtime.closeAll(CLOSE_SIGNED_OUT);
 			return c.body(null, 204);
 		},
 	);
