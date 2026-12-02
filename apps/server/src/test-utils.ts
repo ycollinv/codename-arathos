@@ -6,6 +6,7 @@ import type { DestinationStream } from "pino";
 import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters, type RateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
+import { MemberService } from "./campaigns/members.ts";
 import { CampaignService } from "./campaigns/service.ts";
 import { type Db, openDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
@@ -52,6 +53,7 @@ export interface TestApp {
 	limiters: RateLimiters;
 	users: UserAdmin;
 	campaigns: CampaignService;
+	members: MemberService;
 	/** The data folder (database and assets). */
 	dataDir: string;
 	/** Set to true to simulate a live session. */
@@ -78,11 +80,13 @@ export function createTestApp(
 	const limiters = createRateLimiters(now);
 	const users = new UserAdmin({ db, logger, now });
 	const campaigns = new CampaignService({ db, logger, now });
+	const members = new MemberService({ db, logger, campaigns, now });
 	const live = { running: false };
 	const app = createApp({
 		db,
 		users,
 		campaigns,
+		members,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running,
@@ -100,6 +104,7 @@ export function createTestApp(
 		limiters,
 		users,
 		campaigns,
+		members,
 		dataDir: dir.path,
 		live,
 		out,

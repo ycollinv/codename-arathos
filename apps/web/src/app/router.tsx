@@ -26,6 +26,7 @@ import { AdminBackup } from "../routes/admin/AdminBackup.tsx";
 import { AdminInvites } from "../routes/admin/AdminInvites.tsx";
 import { AdminLogs } from "../routes/admin/AdminLogs.tsx";
 import { AdminUsers } from "../routes/admin/AdminUsers.tsx";
+import { Campaign } from "../routes/Campaign.tsx";
 import { CampaignSettings } from "../routes/CampaignSettings.tsx";
 import { Home } from "../routes/Home.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
@@ -152,6 +153,11 @@ const signedInRoute = createRoute({
 });
 
 const homeRoute = createRoute({ getParentRoute: () => signedInRoute, path: "/", component: Home });
+const campaignRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/campaigns/$campaignId",
+	component: Campaign,
+});
 const campaignSettingsRoute = createRoute({
 	getParentRoute: () => signedInRoute,
 	path: "/campaigns/$campaignId/settings",
@@ -237,6 +243,7 @@ const routeTree = rootRoute.addChildren([
 	signedInRoute.addChildren([
 		homeRoute,
 		accountRoute,
+		campaignRoute,
 		campaignSettingsRoute,
 		adminRoute.addChildren([
 			adminIndexRoute,

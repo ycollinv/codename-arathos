@@ -30,6 +30,10 @@ export const ERROR_CODES = [
 	"backup.invalid",
 	"backup.too_new",
 	"backup.session_live",
+	"campaign.already_member",
+	"campaign.last_dm",
+	"campaign.cannot_change_own_role",
+	"campaign.cannot_remove_self",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

@@ -26,6 +26,10 @@ export const ERROR_STATUS = {
 	"backup.invalid": 400,
 	"backup.too_new": 400,
 	"backup.session_live": 409,
+	"campaign.already_member": 409,
+	"campaign.last_dm": 409,
+	"campaign.cannot_change_own_role": 409,
+	"campaign.cannot_remove_self": 409,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

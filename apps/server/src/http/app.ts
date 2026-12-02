@@ -13,6 +13,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { UserAdmin } from "../admin/users.ts";
 import type { RateLimiters } from "../auth/rate-limit.ts";
 import type { AuthService } from "../auth/service.ts";
+import type { MemberService } from "../campaigns/members.ts";
 import type { CampaignService } from "../campaigns/service.ts";
 import type { Db } from "../db/client.ts";
 import { currentLogContext, runWithLogContext } from "../logging/context.ts";
@@ -35,6 +36,7 @@ export interface AppDeps {
 	db: Db;
 	users: UserAdmin;
 	campaigns: CampaignService;
+	members: MemberService;
 	dataDir: string;
 	migrationsFolder: string;
 	/** Whether any live session runs; restores are refused then (story E1.6). */
