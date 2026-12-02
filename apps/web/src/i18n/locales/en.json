@@ -10,7 +10,7 @@
 	"home": {
 		"title": "Arathos",
 		"serverVersion": "Server version {{version}}",
-		"signedInAs": "Signed in as {{username}}"
+		"signedInAs": "Welcome, {{username}}."
 	},
 	"notFound": {
 		"title": "Page not found",
@@ -52,7 +52,10 @@
 		"home": "Home",
 		"account": "Account",
 		"invites": "Invites",
-		"signOut": "Sign out"
+		"signOut": "Sign out",
+		"accountMenu": "Signed in as {{username}}",
+		"switchTo": "Switch to {{username}}",
+		"addAccount": "Add another account"
 	},
 	"fields": {
 		"username": "Username",
@@ -70,7 +73,10 @@
 	},
 	"signIn": {
 		"title": "Sign in",
-		"submit": "Sign in"
+		"submit": "Sign in",
+		"signedInHere": "Signed in on this browser",
+		"continueAs": "Continue as {{username}}",
+		"addAccount": "Sign in to another account"
 	},
 	"invite": {
 		"title": "Create your account",

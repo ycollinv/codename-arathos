@@ -1,4 +1,5 @@
 import {
+	type AccountsResponse,
 	type CreateInviteResponse,
 	changePasswordRequestSchema,
 	type InviteCheckResponse,
@@ -16,10 +17,15 @@ import { AppError } from "./errors.ts";
 import { clientIp, readJson } from "./security.ts";
 import {
 	type AppEnv,
+	authenticateAs,
+	clearLastAccount,
 	clearSessionCookie,
 	currentAuth,
+	lastAccount,
 	requireAdmin,
 	requireUser,
+	sessionTokens,
+	setLastAccount,
 	setSessionCookie,
 } from "./session.ts";
 
@@ -44,7 +50,34 @@ export function authRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
 		return ip;
 	};
 
+	/**
+	 * Adds an account to this browser: its own cookie, and the last-used account. Signing in
+	 * again as an account this browser already holds replaces that session.
+	 */
+	const addAccount = (c: Context, userId: string, token: string) => {
+		const previous = sessionTokens(c).get(userId);
+		if (previous !== undefined) auth.signOutToken(previous);
+		setSessionCookie(c, userId, token);
+		setLastAccount(c, userId);
+	};
+
 	// --- Session --------------------------------------------------------------------------
+
+	/** The accounts signed in in this browser (ADR 0014); expired ones are cleared. */
+	routes.get("/auth/accounts", (c) => {
+		const accounts: AccountsResponse["accounts"] = [];
+		for (const [userId, token] of sessionTokens(c)) {
+			const authenticated = authenticateAs(auth, userId, token);
+			if (authenticated === undefined) clearSessionCookie(c, userId);
+			else accounts.push(toPublicUser(authenticated.user));
+		}
+		accounts.sort((a, b) => a.username.localeCompare(b.username));
+		const last = lastAccount(c);
+		return c.json<AccountsResponse>({
+			accounts,
+			lastUsed: accounts.some((a) => a.id === last) ? (last ?? null) : null,
+		});
+	});
 
 	routes.post("/auth/sign-in", async (c) => {
 		const body = await readJson(c, signInRequestSchema);
@@ -57,7 +90,7 @@ export function authRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
 		try {
 			const { user, token } = await auth.signIn(body.username, body.password);
 			limiters.signInAccount.reset(account);
-			setSessionCookie(c, token);
+			addAccount(c, user.id, token);
 			return c.json<MeResponse>({ user: toPublicUser(user) });
 		} catch (error) {
 			if (error instanceof AppError && error.code === "auth.invalid_credentials") {
@@ -68,10 +101,14 @@ export function authRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
 		}
 	});
 
+	/** Signs out of the request's account only; other accounts in this browser stay. */
 	routes.post("/auth/sign-out", (c) => {
 		const current = c.get("auth");
-		if (current !== undefined) auth.signOut(current.session.id);
-		clearSessionCookie(c);
+		if (current !== undefined) {
+			auth.signOut(current.session.id);
+			clearSessionCookie(c, current.user.id);
+			if (lastAccount(c) === current.user.id) clearLastAccount(c);
+		}
 		return c.body(null, 204);
 	});
 
@@ -111,7 +148,7 @@ export function authRoutes(deps: AuthRouteDeps): Hono<AppEnv> {
 			body.username,
 			body.password,
 		);
-		setSessionCookie(c, token);
+		addAccount(c, user.id, token);
 		return c.json<MeResponse>({ user: toPublicUser(user) }, 201);
 	});
 

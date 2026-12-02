@@ -5,6 +5,14 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Invite links are valid for 24 hours (story E1.2, ADR 0014). */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * One browser can hold several signed-in accounts; each tab acts as one of them
+ * (ADR 0014). Requests name their account in this header, or in this query parameter
+ * where no header can be sent (images, the WebSocket).
+ */
+export const ACCOUNT_HEADER = "x-arathos-account";
+export const ACCOUNT_QUERY_PARAM = "as";
+
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 32;
 export const PASSWORD_MIN = 10;
@@ -49,6 +57,14 @@ export type PublicUser = z.infer<typeof publicUserSchema>;
 /** `GET /api/auth/me`, and the answer to sign-in and sign-up. */
 export const meResponseSchema = z.object({ user: publicUserSchema });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+/** `GET /api/auth/accounts`: the accounts signed in in this browser. */
+export const accountsResponseSchema = z.object({
+	accounts: z.array(publicUserSchema),
+	/** The account used most recently, which new tabs start on. */
+	lastUsed: z.string().nullable(),
+});
+export type AccountsResponse = z.infer<typeof accountsResponseSchema>;
 
 export const INVITE_STATUSES = ["pending", "used", "expired", "revoked"] as const;
 export const inviteStatusSchema = z.enum(INVITE_STATUSES);

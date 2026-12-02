@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+	ACCOUNT_HEADER,
+	accountsResponseSchema,
 	createInviteResponseSchema,
 	errorResponseSchema,
 	listInvitesResponseSchema,
@@ -442,5 +444,153 @@ describe("logs", () => {
 		const { user, cookie } = await createUser(t, "player");
 		await request("/api/auth/me", jsonRequest("GET", undefined, cookie));
 		expect(t.out.lines.at(-1)).toMatchObject({ event: "http.request", userId: user.id });
+	});
+});
+
+describe("several accounts in one browser", () => {
+	/** A browser's cookie jar: every cookie the responses set, minus deleted ones. */
+	class Browser {
+		readonly jar = new Map<string, string>();
+		async send(path: string, init: RequestInit = {}, account?: string) {
+			const headers = new Headers(init.headers);
+			if (this.jar.size > 0) {
+				headers.set("cookie", [...this.jar].map(([k, v]) => `${k}=${v}`).join("; "));
+			}
+			if (account !== undefined) headers.set(ACCOUNT_HEADER, account);
+			const response = await request(path, { ...init, headers });
+			for (const header of response.headers.getSetCookie()) {
+				const [pair = ""] = header.split(";");
+				const [name = "", value = ""] = pair.split("=");
+				if (header.includes("Max-Age=0")) this.jar.delete(name);
+				else this.jar.set(name, value);
+			}
+			return response;
+		}
+		signIn(username: string, password: string) {
+			return this.send("/api/auth/sign-in", jsonRequest("POST", { username, password }));
+		}
+		async me(account?: string) {
+			const response = await this.send("/api/auth/me", {}, account);
+			return response.status === 200
+				? meResponseSchema.parse(await response.json()).user.username
+				: response.status;
+		}
+	}
+
+	async function twoAccounts() {
+		await t.auth.bootstrapAdmin("admin", "admin-password");
+		await createUser(t, "player");
+		const browser = new Browser();
+		const admin = meResponseSchema.parse(
+			await (await browser.signIn("admin", "admin-password")).json(),
+		).user;
+		const player = meResponseSchema.parse(
+			await (await browser.signIn("player", "player-password")).json(),
+		).user;
+		return { browser, admin, player };
+	}
+
+	test("each account gets its own cookie, and each request picks one", async () => {
+		const { browser, admin, player } = await twoAccounts();
+		expect([...browser.jar.keys()].filter((k) => k.startsWith("arathos_session_")).sort()).toEqual(
+			[`arathos_session_${admin.id}`, `arathos_session_${player.id}`].sort(),
+		);
+		expect(await browser.me(admin.id)).toBe("admin");
+		expect(await browser.me(player.id)).toBe("player");
+	});
+
+	test("the account can also be named in the URL, for images and the WebSocket", async () => {
+		const { browser, admin } = await twoAccounts();
+		const response = await browser.send(`/api/auth/me?as=${admin.id}`);
+		expect(meResponseSchema.parse(await response.json()).user.username).toBe("admin");
+	});
+
+	test("without a choice, the last-used account answers", async () => {
+		const { browser, admin } = await twoAccounts();
+		expect(await browser.me()).toBe("player");
+		await browser.me(admin.id);
+		expect(await browser.me()).toBe("admin");
+	});
+
+	test("naming an account this browser isn't signed in to is refused, never another account", async () => {
+		const { browser } = await twoAccounts();
+		expect(await browser.me("someone-else")).toBe(401);
+	});
+
+	test("lists the browser's accounts and the last used one", async () => {
+		const { browser, admin, player } = await twoAccounts();
+		const listed = accountsResponseSchema.parse(
+			await (await browser.send("/api/auth/accounts")).json(),
+		);
+		expect(listed.accounts.map((a) => a.username)).toEqual(["admin", "player"]);
+		expect(listed.lastUsed).toBe(player.id);
+
+		await browser.send("/api/auth/sign-out", { method: "POST" }, admin.id);
+		const after = accountsResponseSchema.parse(
+			await (await browser.send("/api/auth/accounts")).json(),
+		);
+		expect(after.accounts.map((a) => a.username)).toEqual(["player"]);
+	});
+
+	test("an empty browser has no accounts", async () => {
+		expect(await (await request("/api/auth/accounts")).json()).toEqual({
+			accounts: [],
+			lastUsed: null,
+		});
+	});
+
+	test("an expired account is dropped from the list and its cookie cleared", async () => {
+		const { browser } = await twoAccounts();
+		t.clock.now += SESSION_TTL_MS;
+		const response = await browser.send("/api/auth/accounts");
+		expect(await response.json()).toEqual({ accounts: [], lastUsed: null });
+		expect([...browser.jar.keys()].some((k) => k.startsWith("arathos_session_"))).toBe(false);
+	});
+
+	test("signing out of one account keeps the others", async () => {
+		const { browser, admin, player } = await twoAccounts();
+		const response = await browser.send("/api/auth/sign-out", { method: "POST" }, player.id);
+		expect(response.status).toBe(204);
+		expect(await browser.me(player.id)).toBe(401);
+		expect(await browser.me(admin.id)).toBe("admin");
+	});
+
+	test("signing in again as the same account replaces its session", async () => {
+		const browser = new Browser();
+		await createUser(t, "player");
+		await browser.signIn("player", "player-password");
+		const first = [...browser.jar.values()][0] ?? "";
+		await browser.signIn("player", "player-password");
+		expect(t.auth.authenticate(first)).toBeUndefined();
+		expect(await browser.me()).toBe("player");
+	});
+
+	test("a token moved into another account's cookie name is refused", async () => {
+		const { user: player, cookie } = await createUser(t, "player");
+		const token = cookie.split("=")[1] ?? "";
+		const forged = `arathos_session_not-${player.id}=${token}`;
+		const response = await request(
+			"/api/auth/me",
+			jsonRequest("GET", undefined, forged, { [ACCOUNT_HEADER]: `not-${player.id}` }),
+		);
+		expect(response.status).toBe(401);
+	});
+
+	test("signing up from an invite adds the account and keeps the admin's", async () => {
+		const browser = new Browser();
+		await t.auth.bootstrapAdmin("admin", "admin-password");
+		const adminUser = meResponseSchema.parse(
+			await (await browser.signIn("admin", "admin-password")).json(),
+		).user;
+		const created = await browser.send("/api/admin/invites", jsonRequest("POST"), adminUser.id);
+		const { token } = createInviteResponseSchema.parse(await created.json());
+
+		await browser.send(
+			`/api/invites/${token}/accept`,
+			jsonRequest("POST", { username: "mira", password: "player-password" }),
+		);
+		expect(await browser.me(adminUser.id)).toBe("admin");
+		const list = await browser.send("/api/admin/invites", {}, adminUser.id);
+		expect(list.status).toBe(200);
 	});
 });

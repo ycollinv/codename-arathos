@@ -7,7 +7,7 @@ import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
 import { TextInput } from "../components/TextInput.tsx";
 import { ApiError } from "../lib/api.ts";
-import { acceptInvite, checkInvite, meQuery } from "../lib/auth.ts";
+import { acceptInvite, checkInvite, switchToAccount } from "../lib/auth.ts";
 import { formValues, validateNewPassword, validateUsername } from "../lib/validation.ts";
 
 /** Sign-up from an invite link (story E2.1); used, expired and revoked links say so. */
@@ -22,8 +22,9 @@ export function AcceptInvite() {
 	const mutation = useMutation({
 		mutationFn: (body: { username: string; password: string }) =>
 			acceptInvite(token, body, logger.action("auth.sign_up_submitted")),
+		// The new account is added to this browser; only this tab switches to it.
 		onSuccess: (user) => {
-			queryClient.setQueryData(meQuery.queryKey, user);
+			switchToAccount(queryClient, user);
 			router.history.push("/");
 		},
 	});

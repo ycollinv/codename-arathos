@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { getTabAccount } from "../lib/tab-account.ts";
 import {
 	admin,
 	apiError,
@@ -118,7 +119,8 @@ describe("invite page", () => {
 		await fill("New password", "player-password");
 		await userEvent.click(screen.getByRole("button", { name: "Create account" }));
 		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-		expect(await screen.findByText("Signed in as mira")).toBeTruthy();
+		expect(await screen.findByText("Welcome, mira.")).toBeTruthy();
+		expect(getTabAccount()).toBe(player.id);
 		expect(api.calls.find((c) => c.method === "POST")?.body).toEqual({
 			username: "mira",
 			password: "player-password",

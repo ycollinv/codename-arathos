@@ -2,7 +2,9 @@ import { CORRELATION_HEADER } from "@arathos/shared";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { getTabAccount, setTabAccount } from "../lib/tab-account.ts";
 import {
+	admin,
 	apiError,
 	fakeApi,
 	json,
@@ -24,7 +26,7 @@ describe("home page", () => {
 		});
 		renderApp("/");
 		expect(await screen.findByRole("status")).toHaveProperty("textContent", "Loading…");
-		expect(screen.getByText("Signed in as mira")).toBeTruthy();
+		expect(screen.getByText("Welcome, mira.")).toBeTruthy();
 		resolve(json({ status: "ok", version: "1.2.3" }));
 		expect(await screen.findByText("Server version 1.2.3")).toBeTruthy();
 	});
@@ -66,7 +68,7 @@ describe("home page", () => {
 	});
 
 	test("if the server can't be reached at all, the page offers a retry", async () => {
-		fakeApi({ "GET /api/auth/me": () => Promise.reject(new TypeError("Failed to fetch")) });
+		fakeApi({ "GET /api/auth/accounts": () => Promise.reject(new TypeError("Failed to fetch")) });
 		const { logger } = renderApp("/");
 		expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the server");
 		expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
@@ -93,17 +95,20 @@ describe("signed-in pages", () => {
 		expect(await screen.findByRole("link", { name: "Account" })).toBeTruthy();
 		expect(screen.queryByRole("link", { name: "Invites" })).toBeNull();
 	});
+});
 
-	test("sign-out ends the session and goes to sign-in", async () => {
+describe("signing out", () => {
+	test("ends this account's session and goes to sign-in", async () => {
 		const api = fakeApi({ ...signedInAs(player), "POST /api/auth/sign-out": noContent });
 		const { router, logger } = renderApp("/");
-		await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Signed in as mira" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 		await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
-		expect(api.calls.some((c) => c.method === "POST" && c.path === "/api/auth/sign-out")).toBe(
-			true,
-		);
+		const call = api.calls.find((c) => c.method === "POST" && c.path === "/api/auth/sign-out");
+		expect(call?.headers.get("x-arathos-account")).toBe(player.id);
 		expect(logger.entries.some((e) => e.event === "auth.sign_out_pressed")).toBe(true);
-		expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Signed in as mira" })).toBeNull();
+		expect(getTabAccount()).toBeUndefined();
 	});
 });
 
@@ -144,5 +149,76 @@ describe("routing", () => {
 		const skip = await screen.findByRole("link", { name: "Skip to content" });
 		expect(skip.getAttribute("href")).toBe("#main");
 		expect(document.getElementById("main")).not.toBeNull();
+	});
+});
+
+describe("several accounts in one browser", () => {
+	test("a new tab starts on the browser's last-used account and sends it with every request", async () => {
+		const api = fakeApi(signedInAs(admin, player));
+		renderApp("/");
+		expect(await screen.findByText("Signed in as yannik")).toBeTruthy();
+		expect(getTabAccount()).toBe(admin.id);
+		const me = api.calls.find((c) => c.path === "/api/auth/me");
+		expect(me?.headers.get("x-arathos-account")).toBe(admin.id);
+	});
+
+	test("a tab keeps its own account, whatever the browser used last", async () => {
+		setTabAccount(player.id);
+		fakeApi(signedInAs(admin, player));
+		renderApp("/");
+		expect(await screen.findByText("Signed in as mira")).toBeTruthy();
+	});
+
+	test("switching account changes only this tab, and re-checks the page", async () => {
+		fakeApi({
+			...signedInAs(admin, player),
+			"GET /api/admin/invites": () => json({ invites: [] }),
+		});
+		const { logger } = renderApp("/admin/invites");
+		expect(await screen.findByText("No invites yet.")).toBeTruthy();
+
+		await userEvent.click(screen.getByRole("button", { name: "Signed in as yannik" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Switch to mira" }));
+		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+		expect(getTabAccount()).toBe(player.id);
+		expect(screen.getByRole("button", { name: "Signed in as mira" })).toBeTruthy();
+		expect(logger.entries.some((e) => e.event === "auth.account_switched")).toBe(true);
+	});
+
+	test("'Add another account' goes to sign-in, which offers the accounts already here", async () => {
+		fakeApi(signedInAs(admin, player));
+		const { router } = renderApp("/");
+		await userEvent.click(await screen.findByRole("button", { name: "Signed in as yannik" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Add another account" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+
+		await userEvent.click(await screen.findByRole("button", { name: "Continue as mira" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+		expect(getTabAccount()).toBe(player.id);
+		expect(await screen.findByText("Signed in as mira")).toBeTruthy();
+	});
+
+	test("a tab whose account was signed out elsewhere goes to sign-in", async () => {
+		setTabAccount("signed-out-elsewhere");
+		fakeApi(signedInAs(admin));
+		const { router } = renderApp("/account");
+		await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+		expect(getTabAccount()).toBeUndefined();
+		expect(await screen.findByRole("button", { name: "Continue as yannik" })).toBeTruthy();
+	});
+
+	test("a 'no access' answer re-checks who this tab is", async () => {
+		setTabAccount(admin.id);
+		let isAdmin = true;
+		fakeApi({
+			"GET /api/auth/accounts": () => json({ accounts: [admin], lastUsed: admin.id }),
+			"GET /api/auth/me": () => json({ user: { ...admin, isAdmin } }),
+			"GET /api/admin/invites": () => {
+				isAdmin = false;
+				return apiError("common.forbidden", 403);
+			},
+		});
+		renderApp("/admin/invites");
+		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
 	});
 });

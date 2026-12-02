@@ -92,6 +92,9 @@ Run from the repository root:
   placeholder (`loggablePath`, and the router's `nav.resolved`).
 - Routes needing a user use `requireUser` / `requireAdmin`; read the user with
   `currentAuth(c)`. Writes from other sites are refused by `originCheck`.
+- One browser holds several accounts (ADR 0014): requests name theirs in the
+  `x-arathos-account` header (`apiRequest` adds it) or, for images and the WebSocket,
+  the `?as=<userId>` parameter. Never fall back to another account.
 - Schema changes: edit `apps/server/src/db/schema.ts`, run `db:generate`, commit the SQL.
 - Git hooks (lefthook): Biome on staged files before each commit, and a Conventional
   Commits check on each commit message.

@@ -8,7 +8,7 @@ import { AuthService } from "./auth/service.ts";
 import { type Db, openDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
 import { createApp } from "./http/app.ts";
-import { type AppEnv, SESSION_COOKIE } from "./http/session.ts";
+import { type AppEnv, SESSION_COOKIE_PREFIX, sessionCookieName } from "./http/session.ts";
 import { createLogger } from "./logging/logger.ts";
 import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 
@@ -90,11 +90,11 @@ export function createTestApp(
 	};
 }
 
-/** The `name=value` part of the session cookie a response sets, or undefined. */
+/** The `name=value` part of the (first) session cookie a response sets, or undefined. */
 export function sessionCookie(response: Response): string | undefined {
 	const header = response.headers
 		.getSetCookie()
-		.find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
+		.find((cookie) => cookie.startsWith(SESSION_COOKIE_PREFIX) && !cookie.includes("Max-Age=0"));
 	return header?.split(";")[0];
 }
 
@@ -111,7 +111,7 @@ export async function createUser(t: TestApp, username: string, password = "playe
 	if (admin === undefined) throw new Error("no admin");
 	const { token } = t.auth.createInvite(admin.id);
 	const result = await t.auth.acceptInvite(token, username, password);
-	return { user: result.user, cookie: `${SESSION_COOKIE}=${result.token}` };
+	return { user: result.user, cookie: `${sessionCookieName(result.user.id)}=${result.token}` };
 }
 
 export async function signIn(t: TestApp, username: string, password: string): Promise<string> {

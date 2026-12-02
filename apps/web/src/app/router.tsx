@@ -11,13 +11,15 @@ import {
 	redirect,
 	useRouter,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { Button } from "react-aria-components";
+import { useEffect, useRef } from "react";
+import { Button, type Key, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
-import { fetchMe, meQuery, signOut } from "../lib/auth.ts";
+import { ApiError } from "../lib/api.ts";
+import { accountsQuery, fetchMe, meQuery, signOut, switchToAccount } from "../lib/auth.ts";
 import type { ClientLogger } from "../lib/logger.ts";
+import { clearTabAccount, getTabAccount } from "../lib/tab-account.ts";
 import { AcceptInvite } from "../routes/AcceptInvite.tsx";
 import { Account } from "../routes/Account.tsx";
 import { AdminInvites } from "../routes/AdminInvites.tsx";
@@ -36,24 +38,71 @@ function Navigation() {
 	const logger = useLogger();
 	const queryClient = useQueryClient();
 	const router = useRouter();
-	// Reads the cached user only; the route guards are what fetch it.
-	const me = useQuery({ ...meQuery, enabled: false });
+	// A tab with no account of its own (on sign-in, or after signing out) shows no one.
+	const hasAccount = getTabAccount() !== undefined;
+	// Re-checked when the tab regains focus, and after any "not signed in" or "no access"
+	// answer (see query-client.ts): the account may have been signed out in another tab.
+	const me = useQuery({ ...meQuery, enabled: hasAccount, refetchOnWindowFocus: "always" });
+	const accounts = useQuery({ ...accountsQuery, enabled: hasAccount });
+	const signedOut = me.error instanceof ApiError && me.error.code === "auth.unauthenticated";
+	const user = !hasAccount || signedOut ? null : me.data;
+
+	// When this tab's user changes, run the route guards again: an admin page becomes a 404
+	// for a player, and a signed-out tab goes to sign-in.
+	const identity =
+		user === undefined ? undefined : user === null ? "none" : `${user.id}:${user.isAdmin}`;
+	const previous = useRef(identity);
+	useEffect(() => {
+		if (identity === undefined) return;
+		if (previous.current !== undefined && previous.current !== identity) void router.invalidate();
+		previous.current = identity;
+	}, [identity, router]);
+
 	const signOutMutation = useMutation({
 		mutationFn: () => signOut(logger.action("auth.sign_out_pressed")),
 		onSettled: () => {
+			clearTabAccount();
 			queryClient.clear();
 			router.history.push("/sign-in");
 		},
 	});
 
-	if (me.data === undefined) return null;
+	if (user === undefined || user === null) return null;
+	const others = (accounts.data?.accounts ?? []).filter((account) => account.id !== user.id);
+
+	const onAction = (key: Key) => {
+		const action = String(key);
+		if (action === "sign-out") return signOutMutation.mutate();
+		if (action === "add") {
+			logger.action("auth.add_account_pressed");
+			return router.history.push("/sign-in");
+		}
+		const target = others.find((account) => `switch:${account.id}` === action);
+		if (target !== undefined) {
+			logger.action("auth.account_switched");
+			switchToAccount(queryClient, target);
+			void router.invalidate();
+		}
+	};
+
 	return (
 		<nav aria-label={t("nav.label")}>
 			<Link to="/">{t("nav.home")}</Link> <Link to="/account">{t("nav.account")}</Link>{" "}
-			{me.data.isAdmin && <Link to="/admin/invites">{t("nav.invites")}</Link>}{" "}
-			<Button onPress={() => signOutMutation.mutate()} isPending={signOutMutation.isPending}>
-				{t("nav.signOut")}
-			</Button>
+			{user.isAdmin && <Link to="/admin/invites">{t("nav.invites")}</Link>}{" "}
+			<MenuTrigger>
+				<Button>{t("nav.accountMenu", { username: user.username })}</Button>
+				<Popover>
+					<Menu onAction={onAction}>
+						{others.map((account) => (
+							<MenuItem key={account.id} id={`switch:${account.id}`}>
+								{t("nav.switchTo", { username: account.username })}
+							</MenuItem>
+						))}
+						<MenuItem id="add">{t("nav.addAccount")}</MenuItem>
+						<MenuItem id="sign-out">{t("nav.signOut")}</MenuItem>
+					</Menu>
+				</Popover>
+			</MenuTrigger>
 		</nav>
 	);
 }

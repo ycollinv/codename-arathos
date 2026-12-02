@@ -1,4 +1,5 @@
 import {
+	accountsResponseSchema,
 	type ChangePasswordRequest,
 	type CorrelationId,
 	createInviteResponseSchema,
@@ -12,6 +13,7 @@ import {
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, apiRequest } from "./api.ts";
+import { clearTabAccount, getTabAccount, setTabAccount } from "./tab-account.ts";
 
 const noContent = z.undefined();
 
@@ -30,14 +32,44 @@ export const meQuery = queryOptions({
 	staleTime: 5 * 60 * 1000,
 });
 
-/** The signed-in user, or null when there is no valid session. Other failures throw. */
+/** The accounts signed in in this browser, and the one used last (ADR 0014). */
+export const accountsQuery = queryOptions({
+	queryKey: ["accounts"] as const,
+	queryFn: () => apiRequest("/api/auth/accounts", accountsResponseSchema),
+	staleTime: 0,
+});
+
+/**
+ * The user this tab acts as, or null when it has none. A new tab starts on the browser's
+ * last-used account. Other failures throw.
+ */
 export async function fetchMe(queryClient: QueryClient): Promise<PublicUser | null> {
+	if (getTabAccount() === undefined) {
+		const { accounts, lastUsed } = await queryClient.fetchQuery(accountsQuery);
+		const pick = lastUsed ?? accounts[0]?.id;
+		if (pick === undefined) return null;
+		setTabAccount(pick);
+	}
 	try {
 		return await queryClient.fetchQuery(meQuery);
 	} catch (error) {
-		if (error instanceof ApiError && error.code === "auth.unauthenticated") return null;
+		if (error instanceof ApiError && error.code === "auth.unauthenticated") {
+			// This tab's account was signed out (here or in another tab).
+			clearTabAccount();
+			return null;
+		}
 		throw error;
 	}
+}
+
+/**
+ * Makes this tab act as another account. Every other cached answer belonged to the old
+ * account, so it is dropped and, where on screen, fetched again as the new one.
+ */
+export function switchToAccount(queryClient: QueryClient, user: PublicUser): void {
+	setTabAccount(user.id);
+	queryClient.setQueryData(meQuery.queryKey, user);
+	void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "me" });
 }
 
 export const signIn = (body: SignInRequest, correlationId?: CorrelationId) =>

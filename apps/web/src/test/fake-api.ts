@@ -42,15 +42,20 @@ export function fakeApi(routes: Record<string, Handler>) {
 export const player: PublicUser = { id: "u-player", username: "mira", isAdmin: false };
 export const admin: PublicUser = { id: "u-admin", username: "yannik", isAdmin: true };
 
-/** Routes for a signed-in user and a healthy server. */
-export function signedInAs(user: PublicUser): Record<string, Handler> {
+/**
+ * Routes for a browser signed in to these accounts (the first is the last used) and a
+ * healthy server. Like the real one, `me` answers as the account the request names.
+ */
+export function signedInAs(...users: PublicUser[]): Record<string, Handler> {
 	return {
-		"GET /api/auth/me": () => json({ user }),
+		"GET /api/auth/accounts": () => json({ accounts: users, lastUsed: users[0]?.id ?? null }),
+		"GET /api/auth/me": (call) => {
+			const named = call.headers.get("x-arathos-account");
+			const user = named === null ? users[0] : users.find((u) => u.id === named);
+			return user === undefined ? apiError("auth.unauthenticated", 401) : json({ user });
+		},
 		"GET /api/health": () => json({ status: "ok", version: "1.2.3" }),
 	};
 }
 
-export const signedOut: Record<string, Handler> = {
-	"GET /api/auth/me": () => apiError("auth.unauthenticated", 401),
-	"GET /api/health": () => json({ status: "ok", version: "1.2.3" }),
-};
+export const signedOut: Record<string, Handler> = signedInAs();

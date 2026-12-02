@@ -148,6 +148,14 @@ export class AuthService {
 		return { user, token };
 	}
 
+	/** Ends the session a cookie token belongs to, if any. */
+	signOutToken(token: string): void {
+		this.db
+			.delete(authSessions)
+			.where(eq(authSessions.id, hashToken(token)))
+			.run();
+	}
+
 	signOut(sessionId: string): void {
 		this.db.delete(authSessions).where(eq(authSessions.id, sessionId)).run();
 		this.logger.info("auth.signed_out");

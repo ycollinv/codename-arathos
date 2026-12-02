@@ -1,14 +1,19 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { PublicUser } from "@arathos/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
 import { Button, Form } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLogger } from "../app/logger-context.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { TextInput } from "../components/TextInput.tsx";
-import { meQuery, safeRedirect, signIn } from "../lib/auth.ts";
+import { accountsQuery, safeRedirect, signIn, switchToAccount } from "../lib/auth.ts";
 import { formValues, validateRequired } from "../lib/validation.ts";
 
-/** Sign-in (story E2.2). Wrong credentials get one generic message. */
+/**
+ * Sign-in (story E2.2), also used to add another account to this browser (ADR 0014).
+ * Accounts already signed in here are offered first. Wrong credentials get one generic
+ * message.
+ */
 export function SignIn() {
 	const { t } = useTranslation();
 	const logger = useLogger();
@@ -16,18 +21,44 @@ export function SignIn() {
 	const router = useRouter();
 	const search: { redirect?: string } = useSearch({ strict: false });
 
+	const accounts = useQuery(accountsQuery);
+
+	const continueAs = (user: PublicUser) => {
+		switchToAccount(queryClient, user);
+		router.history.push(safeRedirect(search.redirect));
+	};
+
 	const mutation = useMutation({
 		mutationFn: (body: { username: string; password: string }) =>
 			signIn(body, logger.action("auth.sign_in_submitted")),
-		onSuccess: (user) => {
-			queryClient.setQueryData(meQuery.queryKey, user);
-			router.history.push(safeRedirect(search.redirect));
-		},
+		onSuccess: continueAs,
 	});
+
+	const signedIn = accounts.data?.accounts ?? [];
 
 	return (
 		<>
 			<h1>{t("signIn.title")}</h1>
+			{signedIn.length > 0 && (
+				<section aria-labelledby="signed-in-accounts">
+					<h2 id="signed-in-accounts">{t("signIn.signedInHere")}</h2>
+					<ul>
+						{signedIn.map((user) => (
+							<li key={user.id}>
+								<Button
+									onPress={() => {
+										logger.action("auth.account_chosen");
+										continueAs(user);
+									}}
+								>
+									{t("signIn.continueAs", { username: user.username })}
+								</Button>
+							</li>
+						))}
+					</ul>
+					<h2>{t("signIn.addAccount")}</h2>
+				</section>
+			)}
 			<Form
 				onSubmit={(event) => {
 					event.preventDefault();
