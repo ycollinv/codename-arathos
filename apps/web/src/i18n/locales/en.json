@@ -11,7 +11,13 @@
 	"home": {
 		"title": "Arathos",
 		"serverVersion": "Server version {{version}}",
-		"signedInAs": "Welcome, {{username}}."
+		"signedInAs": "Welcome, {{username}}.",
+		"campaigns": "My campaigns",
+		"noCampaigns": "You're not in any campaign yet. Create one, or ask a DM to add you.",
+		"live": "Live session",
+		"settingsFor": "Settings for {{name}}",
+		"newCampaign": "New campaign",
+		"create": "Create campaign"
 	},
 	"notFound": {
 		"title": "Page not found",
@@ -75,7 +81,8 @@
 		"username": "Username",
 		"password": "Password",
 		"currentPassword": "Current password",
-		"newPassword": "New password"
+		"newPassword": "New password",
+		"campaignName": "Campaign name"
 	},
 	"validation": {
 		"required": "This field is required.",
@@ -203,5 +210,17 @@
 		"submit": "Set password",
 		"done": "Your password is set. Sign in with it.",
 		"signIn": "Go to sign-in"
+	},
+	"roles": {
+		"dm": "DM",
+		"player": "Player"
+	},
+	"campaignSettings": {
+		"title": "Settings: {{name}}",
+		"newPages": "Pages created by DMs start",
+		"revealed": "Revealed to all members",
+		"hidden": "Hidden",
+		"save": "Save settings",
+		"saved": "Settings saved."
 	}
 }

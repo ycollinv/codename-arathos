@@ -33,3 +33,4 @@ records _why_ a choice was made and what it rules out.
 | [0015](0015-merging-and-review.md)              | Claude merges on green CI; review at gates                     | Accepted |
 | [0016](0016-admin-dashboard.md)                 | Admin dashboard: users, reset links, backups, logs             | Accepted |
 | [0017](0017-docker-image-and-deployment.md)     | Docker image and deployment                                    | Accepted |
+| [0018](0018-campaigns-and-members.md)           | Campaign names, member search and the admin as member          | Accepted |

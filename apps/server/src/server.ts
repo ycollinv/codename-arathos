@@ -3,6 +3,7 @@ import { LOG_RETENTION_DAYS } from "@arathos/shared";
 import { UserAdmin } from "./admin/users.ts";
 import { createRateLimiters } from "./auth/rate-limit.ts";
 import { AuthService } from "./auth/service.ts";
+import { CampaignService } from "./campaigns/service.ts";
 import type { Config } from "./config.ts";
 import { type Db, openDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
@@ -72,6 +73,7 @@ export async function startServer(
 		trustProxy: config.trustProxy,
 		db,
 		users: new UserAdmin({ db, logger }),
+		campaigns: new CampaignService({ db, logger }),
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.
