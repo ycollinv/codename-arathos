@@ -1,0 +1,175 @@
+/*
+ * React Aria components, styled through the class names and data attributes they set
+ * (react-aria-Button, data-hovered, data-pressed…). Components stay unchanged (ADR 0022).
+ */
+
+/* Buttons */
+.react-aria-Button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	font: inherit;
+	font-size: var(--text-sm);
+	color: var(--color-text);
+	background: var(--color-surface-raised);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	padding: var(--space-1) var(--space-3);
+	min-height: 2rem;
+	cursor: pointer;
+	transition:
+		background var(--transition),
+		border-color var(--transition);
+	margin: 0 var(--space-1) var(--space-1) 0;
+}
+.react-aria-Button[data-hovered] {
+	border-color: var(--color-text-muted);
+}
+.react-aria-Button[data-pressed] {
+	background: var(--color-border);
+}
+.react-aria-Button[data-focus-visible] {
+	outline: 2px solid var(--color-focus);
+	outline-offset: 2px;
+}
+.react-aria-Button[data-disabled],
+.react-aria-Button[data-pending] {
+	opacity: 0.55;
+	cursor: default;
+}
+/* The main action of a form. */
+.react-aria-Button[type="submit"],
+.react-aria-Button[data-variant="primary"] {
+	background: var(--color-accent);
+	border-color: var(--color-accent);
+	color: var(--color-accent-text);
+	font-weight: 600;
+}
+.react-aria-Button[type="submit"][data-hovered],
+.react-aria-Button[data-variant="primary"][data-hovered] {
+	background: var(--color-accent-hover);
+	border-color: var(--color-accent-hover);
+}
+
+/* Text fields */
+.react-aria-TextField,
+.react-aria-Select {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin-bottom: var(--space-3);
+	max-width: 28rem;
+}
+.react-aria-Label {
+	font-size: var(--text-sm);
+	color: var(--color-text-muted);
+}
+.react-aria-Input,
+.react-aria-TextArea,
+input[type="datetime-local"] {
+	font: inherit;
+	color: var(--color-text);
+	background: var(--color-bg);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	padding: var(--space-2) var(--space-3);
+}
+.react-aria-Input[data-hovered] {
+	border-color: var(--color-text-muted);
+}
+.react-aria-Input[data-focused] {
+	outline: 2px solid var(--color-focus);
+	outline-offset: 0;
+	border-color: transparent;
+}
+.react-aria-Input[data-invalid] {
+	border-color: var(--color-danger);
+}
+.react-aria-FieldError {
+	font-size: var(--text-sm);
+	color: var(--color-danger);
+}
+
+/* Checkboxes and radios */
+.react-aria-Checkbox,
+.react-aria-Radio {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin-bottom: var(--space-2);
+	cursor: pointer;
+}
+.react-aria-Checkbox::before,
+.react-aria-Radio::before {
+	content: "";
+	width: 1rem;
+	height: 1rem;
+	flex: none;
+	border: 1px solid var(--color-border-strong);
+	background: var(--color-bg);
+	border-radius: var(--radius-sm);
+}
+.react-aria-Radio::before {
+	border-radius: 50%;
+}
+.react-aria-Checkbox[data-selected]::before,
+.react-aria-Radio[data-selected]::before {
+	background: var(--color-accent);
+	border-color: var(--color-accent);
+	box-shadow: inset 0 0 0 3px var(--color-bg);
+}
+.react-aria-Checkbox[data-focus-visible]::before,
+.react-aria-Radio[data-focus-visible]::before {
+	outline: 2px solid var(--color-focus);
+	outline-offset: 2px;
+}
+.react-aria-RadioGroup {
+	margin-bottom: var(--space-3);
+}
+
+/* Overlays: menus, popovers, dialogs */
+.react-aria-Popover {
+	background: var(--color-surface-raised);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow);
+	padding: var(--space-1);
+	min-width: 12rem;
+}
+.react-aria-Menu,
+.react-aria-ListBox {
+	outline: none;
+}
+.react-aria-MenuItem,
+.react-aria-ListBoxItem {
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	outline: none;
+}
+.react-aria-MenuItem[data-focused],
+.react-aria-ListBoxItem[data-focused] {
+	background: var(--color-border);
+}
+.react-aria-ModalOverlay {
+	position: fixed;
+	inset: 0;
+	background: var(--color-overlay);
+	display: grid;
+	place-items: center;
+	z-index: 100;
+}
+.react-aria-Modal {
+	background: var(--color-surface);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow);
+	padding: var(--space-6);
+	max-width: min(32rem, 92vw);
+}
+.react-aria-Dialog {
+	outline: none;
+}
+.react-aria-Dialog .react-aria-Heading {
+	margin-top: 0;
+}

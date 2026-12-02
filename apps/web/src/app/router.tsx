@@ -141,7 +141,9 @@ function ConnectionBanner() {
 	const status = useRealtimeStatus();
 	// A live region that is always there, so screen readers announce the message when it appears.
 	return (
-		<div aria-live="polite">{status === "reconnecting" ? t("realtime.reconnecting") : null}</div>
+		<div aria-live="polite" className="connection-banner">
+			{status === "reconnecting" ? t("realtime.reconnecting") : null}
+		</div>
 	);
 }
 
@@ -149,13 +151,17 @@ function RootLayout() {
 	const { t } = useTranslation();
 	return (
 		<>
-			<a href="#main">{t("app.skipToContent")}</a>
-			<header>
-				<Link to="/">{t("app.name")}</Link>
+			<a href="#main" className="skip-link">
+				{t("app.skipToContent")}
+			</a>
+			<header className="app-header">
+				<Link to="/" className="app-name">
+					{t("app.name")}
+				</Link>
 				<Navigation />
 			</header>
 			<ConnectionBanner />
-			<main id="main">
+			<main id="main" className="app-main">
 				<Outlet />
 			</main>
 		</>
@@ -216,7 +222,7 @@ function AdminLayout() {
 	const { t } = useTranslation();
 	return (
 		<>
-			<nav aria-label={t("admin.nav.label")}>
+			<nav aria-label={t("admin.nav.label")} className="subnav">
 				<Link to="/admin/users">{t("admin.nav.users")}</Link>{" "}
 				<Link to="/admin/invites">{t("admin.nav.invites")}</Link>{" "}
 				<Link to="/admin/pages">{t("admin.nav.pages")}</Link>{" "}

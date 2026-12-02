@@ -35,7 +35,9 @@ anything they cover.
 - **Logs record events, never content**: no Markdown, titles or metadata values.
 - **Every UI string is behind an i18next key.** The server returns error codes, never
   sentences. Dates and numbers use Intl.
-- **Unstyled UI.** Plain, accessible React Aria components; styling waits for the Figma pass.
+- **Interim styling only.** Plain, accessible React Aria components, styled through the
+  tokens and shared classes in `apps/web/src/styles/` (ADR 0022). No new colours or sizes
+  outside `tokens.css`; the real design comes with the Figma pass.
 - **Free to run.** No paid services, no AI or model calls, no generated media.
 - **Everything is free text.** No system-specific numbers or calculations.
 

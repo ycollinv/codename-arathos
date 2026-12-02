@@ -62,7 +62,7 @@ describe("campaign pages list (E5.1)", () => {
 		expect(within(pages).getByRole("link", { name: "Map" }).getAttribute("href")).toBe(
 			"/campaigns/c1/pages/p0",
 		);
-		expect(pages.textContent).toContain("(Hidden)");
+		expect(within(pages).getByText("Hidden")).toBeTruthy();
 
 		await userEvent.type(screen.getByLabelText("Page title"), "The Old Mill");
 		await userEvent.click(screen.getByRole("button", { name: "Create page" }));

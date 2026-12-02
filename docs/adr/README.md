@@ -37,3 +37,4 @@ records _why_ a choice was made and what it rules out.
 | [0019](0019-realtime-core.md)                   | Realtime core: hybrid writes, topics and connection lifecycle  | Accepted |
 | [0020](0020-pages-and-projection.md)            | Pages, titles, addresses and projection                        | Accepted |
 | [0021](0021-markdown-editing-and-links.md)      | Markdown editing, links and missing pages                      | Accepted |
+| [0022](0022-interim-dark-theme.md)              | Interim dark theme and design tokens                           | Accepted |
