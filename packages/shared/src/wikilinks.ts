@@ -19,10 +19,10 @@ export const titleKeyOf = (title: string) => title.trim().toLocaleLowerCase("en"
 /** A section's anchor: its title in lower case, words joined by hyphens. */
 export function sectionSlug(title: string): string {
 	return title
-		.trim()
 		.toLocaleLowerCase("en")
-		.replace(/[^\p{L}\p{N}]+/gu, "-")
-		.replace(/^-+|-+$/g, "");
+		.split(/[^\p{L}\p{N}]+/u)
+		.filter((word) => word !== "")
+		.join("-");
 }
 
 /** Blanks out code so that links inside it are ignored, keeping offsets intact. */
