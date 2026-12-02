@@ -32,3 +32,4 @@ records _why_ a choice was made and what it rules out.
 | [0014](0014-accounts-and-web-security.md)       | Accounts and web security details                              | Accepted |
 | [0015](0015-merging-and-review.md)              | Claude merges on green CI; review at gates                     | Accepted |
 | [0016](0016-admin-dashboard.md)                 | Admin dashboard: users, reset links, backups, logs             | Accepted |
+| [0017](0017-docker-image-and-deployment.md)     | Docker image and deployment                                    | Accepted |

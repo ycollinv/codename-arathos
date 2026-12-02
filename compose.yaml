@@ -1,0 +1,44 @@
+# Arathos on a home machine, public through Tailscale Funnel (stories E11.1, E11.2).
+#
+#   Start:   docker compose up -d
+#   Update:  docker compose pull && docker compose up -d
+#
+# Settings go in a .env file next to this one; see .env.example and the README.
+
+services:
+  # Gives Arathos its public https://<hostname>.<tailnet>.ts.net address. It keeps one
+  # outgoing connection to Tailscale; nothing on your router needs opening.
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: ${TS_HOSTNAME:-arathos}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env (see the README)}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./deploy/tailscale:/config:ro
+    ports:
+      # Also reachable from this machine itself at http://localhost:3000.
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  arathos:
+    image: ghcr.io/ycollinv/codename-arathos:${ARATHOS_TAG:-main}
+    # Shares the Tailscale container's network, so Funnel can reach it on port 3000.
+    network_mode: service:tailscale
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - arathos-data:/data
+    depends_on:
+      - tailscale
+    restart: unless-stopped
+
+volumes:
+  # Everything Arathos keeps: the database and the images. Back it up from Admin → Backup.
+  arathos-data:
+  tailscale-state:

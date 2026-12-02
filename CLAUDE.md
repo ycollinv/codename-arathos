@@ -46,7 +46,8 @@ apps/server         Hono HTTP + WebSocket server (Bun)
 apps/web            React single-page app (Vite)
 packages/shared     Zod schemas, protocol types, error codes
 packages/widgets/*  one package per widget (@arathos/widget-<name>)
-scripts/            repository scripts (commit message check)
+scripts/            repository scripts (dev runner, commit message check, smoke test)
+deploy/             deployment files (Tailscale Funnel config); Dockerfile and compose.yaml at the root
 docs/adr/           architecture decision records
 ```
 

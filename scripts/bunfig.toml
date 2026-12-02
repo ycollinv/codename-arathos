@@ -1,2 +1,4 @@
 [test]
 coverageThreshold = { lines = 0.8, functions = 0.8 }
+# The smoke test starts the real server; its code is covered by the apps' own tests.
+coveragePathIgnorePatterns = ["../apps/**", "../packages/**"]
