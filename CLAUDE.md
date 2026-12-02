@@ -1,0 +1,75 @@
+# Arathos – working conventions
+
+A self-hosted TTRPG campaign wiki and live session manager. Scope, behaviour and every
+approved choice live in three docs owned by Yannik:
+
+- Spec: https://claude.ai/artifact/VAc1RtKxyuHP483XznDXGn
+- MVP user stories and acceptance criteria: https://claude.ai/artifact/5aZRkkXctSHXwHaXZsqvHk
+- MVP roadmap (milestones and gates): https://claude.ai/artifact/UvGG1k5bVSvxCTDbrQ3eR2
+
+Decisions and their reasons are in `docs/adr/`. Read the relevant ADRs before changing
+anything they cover.
+
+## Ground rules
+
+- **Nothing unapproved.** If work needs a choice the spec, stories or ADRs don't cover,
+  stop and ask before building it. Record approved choices as a new ADR.
+- **One milestone, one pull request**, on a short-lived branch off `main`. Never push to
+  `main` directly.
+- **Pull request titles** follow Conventional Commits and list the story IDs:
+  `feat(wiki): section locking [E5.6]`. Pull requests are squash-merged, so the title is
+  the commit on `main`.
+- **Tests ship with the code.** Unit and integration tests in the same pull request.
+  Coverage thresholds (80% lines and functions per package) may only go up.
+- **CI must be green** before asking for review. Yannik merges, or says to merge.
+- **After a merge**, tick the story's acceptance criteria in the user stories doc.
+
+## Non-negotiables from the spec
+
+- **Server-side projection.** Every read path (REST, WebSocket events, search, backlinks,
+  images, logs) goes through `project(resource, viewer)`. Hidden data never leaves the
+  server for a viewer who can't read it. Unreadable resources return 404 and leave no hint.
+  Every new read path gets a leak test, run as a player.
+- **Logs record events, never content**: no Markdown, titles or metadata values.
+- **Every UI string is behind an i18next key.** The server returns error codes, never
+  sentences. Dates and numbers use Intl.
+- **Unstyled UI.** Plain, accessible React Aria components; styling waits for the Figma pass.
+- **Free to run.** No paid services, no AI or model calls, no generated media.
+- **Everything is free text.** No system-specific numbers or calculations.
+
+## Layout
+
+```
+apps/server         Hono HTTP + WebSocket server (Bun)
+apps/web            React single-page app (Vite)
+packages/shared     Zod schemas, protocol types, error codes
+packages/widgets/*  one package per widget (@arathos/widget-<name>)
+scripts/            repository scripts (commit message check)
+docs/adr/           architecture decision records
+```
+
+Workspace packages are imported as TypeScript source; only the apps build.
+
+## Commands
+
+Run from the repository root:
+
+| Command                             | What it does                                  |
+| ----------------------------------- | --------------------------------------------- |
+| `bun install`                       | Install everything and set up the git hooks   |
+| `bun run check`                     | Typecheck, lint, test and build: what CI runs |
+| `bun run typecheck`                 | `tsc` in every package                        |
+| `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                     |
+| `bun run test`                      | All tests with coverage                       |
+| `bun run build`                     | Build the apps                                |
+
+## Code style
+
+- TypeScript strict, plus the extra checks in `tsconfig.base.json`. Access index signatures
+  with brackets (`process.env["NAME"]`); Biome's `useLiteralKeys` is off for that reason.
+- Biome formats (tabs, 100 columns, double quotes). Don't hand-format.
+- Relative imports include the `.ts` extension.
+- Tests sit next to the code as `*.test.ts(x)`. Server, shared and scripts use `bun:test`;
+  the web app uses Vitest.
+- Git hooks (lefthook): Biome on staged files before each commit, and a Conventional
+  Commits check on each commit message.

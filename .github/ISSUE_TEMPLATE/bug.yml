@@ -1,0 +1,32 @@
+name: Bug
+description: Something does not work as the stories describe
+labels: ["bug"]
+body:
+  - type: input
+    id: story
+    attributes:
+      label: Story IDs
+      description: The story whose behaviour is wrong, e.g. E7.2, if known
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what you saw
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: correlation-id
+    attributes:
+      label: Correlation ID or time
+      description: From the admin log viewer, if available, so the logs can be found
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag or commit you are running

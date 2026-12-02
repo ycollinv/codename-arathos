@@ -1,0 +1,29 @@
+name: Story work
+description: Work on a user story from the MVP stories doc
+labels: ["story"]
+body:
+  - type: input
+    id: story
+    attributes:
+      label: Story IDs
+      description: The story or stories this covers, e.g. E5.6
+      placeholder: E5.6
+    validations:
+      required: true
+  - type: input
+    id: milestone
+    attributes:
+      label: Roadmap milestone
+      placeholder: "3.4"
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What this issue delivers, and any acceptance criteria it covers
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Open questions, decisions needed, links
