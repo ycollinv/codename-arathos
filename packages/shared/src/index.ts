@@ -12,3 +12,4 @@ export * from "./errors.ts";
 export * from "./logs.ts";
 export * from "./pages.ts";
 export * from "./protocol.ts";
+export * from "./wikilinks.ts";

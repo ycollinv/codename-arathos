@@ -256,3 +256,25 @@ export const shares = sqliteTable(
 
 export type Page = typeof pages.$inferSelect;
 export type Section = typeof sections.$inferSelect;
+
+/**
+ * `[[links]]` between sections and pages (E5.8), kept when a section is saved and when a
+ * page with a linked title is created. Links point at page ids, so renames keep them.
+ */
+export const links = sqliteTable(
+	"links",
+	{
+		fromSectionId: text("from_section_id")
+			.notNull()
+			.references(() => sections.id, { onDelete: "cascade" }),
+		/** The linked title, as a title key: how the Markdown names the page. */
+		targetKey: text("target_key").notNull(),
+		toPageId: text("to_page_id")
+			.notNull()
+			.references(() => pages.id, { onDelete: "cascade" }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.fromSectionId, table.targetKey] }),
+		index("links_to_page_id_idx").on(table.toPageId),
+	],
+);

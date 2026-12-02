@@ -7,6 +7,29 @@ export const PAGE_TITLE_MAX = 120;
 export const pageTitleSchema = z.string().trim().min(1).max(PAGE_TITLE_MAX);
 
 export const SECTION_TITLE_MAX = 120;
+/** A section's Markdown is at most this many characters (ADR 0021). */
+export const SECTION_MARKDOWN_MAX = 100_000;
+
+export const sectionTitleSchema = z.string().trim().max(SECTION_TITLE_MAX);
+export const sectionMarkdownSchema = z.string().max(SECTION_MARKDOWN_MAX);
+
+/** A new section (E5.4): it can start hidden, so a secret is never visible to others. */
+export const createSectionRequestSchema = z.object({
+	title: sectionTitleSchema,
+	markdown: sectionMarkdownSchema,
+	visibility: visibilitySchema,
+});
+export type CreateSectionRequest = z.infer<typeof createSectionRequestSchema>;
+
+/** Saving a section; `version` is the one the editor started from. */
+export const updateSectionRequestSchema = z.object({
+	title: sectionTitleSchema,
+	markdown: sectionMarkdownSchema,
+	version: z.number().int().positive(),
+});
+export type UpdateSectionRequest = z.infer<typeof updateSectionRequestSchema>;
+
+export const moveSectionRequestSchema = z.object({ direction: z.enum(["up", "down"]) });
 
 /** A page in a campaign's list, as the viewer may see it (story E5.1). */
 export const pageSummarySchema = z.object({
@@ -44,13 +67,30 @@ export const resourceRightsSchema = z.object({
 	moveHome: z.boolean(),
 });
 
+/**
+ * Where this section's `[[links]]` lead, by page title key: only pages the viewer can read.
+ * A link missing here renders as "not created yet", whether or not such a page exists.
+ */
+export const linkTargetsSchema = z.record(
+	z.string(),
+	z.object({ pageId: z.string(), campaignId: z.string() }),
+);
+export type LinkTargets = z.infer<typeof linkTargetsSchema>;
+
 export const sectionViewSchema = z.object({
 	id: z.string(),
 	kind: z.enum(["header", "section"]),
 	title: z.string(),
 	markdown: z.string(),
+	version: z.number().int(),
 	hidden: hiddenInfoSchema.nullable(),
-	rights: resourceRightsSchema,
+	rights: resourceRightsSchema.extend({
+		/** The author, or a DM of the section's home campaign (E5.5). */
+		edit: z.boolean(),
+		/** The author, or a DM of the page's home campaign (E5.4). */
+		reorder: z.boolean(),
+	}),
+	links: linkTargetsSchema,
 	/** The share list, for those who manage the section. */
 	shares: z.array(person).optional(),
 });
@@ -69,6 +109,8 @@ export const pageViewSchema = z.object({
 	}),
 	shares: z.array(person).optional(),
 	sections: z.array(sectionViewSchema),
+	/** Pages linking here, from sections the viewer can read (E5.8). */
+	backlinks: z.array(z.object({ pageId: z.string(), title: z.string(), campaignId: z.string() })),
 });
 export type PageView = z.infer<typeof pageViewSchema>;
 

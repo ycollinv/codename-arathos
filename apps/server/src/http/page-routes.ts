@@ -3,16 +3,21 @@ import {
 	addToCampaignRequestSchema,
 	type CampaignChoicesResponse,
 	createPageRequestSchema,
+	createSectionRequestSchema,
 	type ListPagesResponse,
 	moveHomeRequestSchema,
+	moveSectionRequestSchema,
 	type PageSummary,
 	type PageView,
 	type ShareCandidatesResponse,
 	setVisibilityRequestSchema,
 	shareRequestSchema,
+	updateSectionRequestSchema,
 } from "@arathos/shared";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { PageService, ResourceKind } from "../wiki/pages.ts";
+import { AppError } from "./errors.ts";
 import { readJson } from "./security.ts";
 import { type AppEnv, currentAuth, requireAdmin, requireUser } from "./session.ts";
 
@@ -43,6 +48,32 @@ export function pageRoutes(deps: { pages: PageService }): Hono<AppEnv> {
 	routes.get("/campaigns/:campaignId/pages/:id", (c) =>
 		c.json<PageView>(pages.view(c.req.param("campaignId"), c.req.param("id"), me(c))),
 	);
+
+	// Sections hold up to 100,000 characters; JSON escaping can grow that several times.
+	const sectionBody = bodyLimit({
+		maxSize: 1024 * 1024,
+		onError: () => {
+			throw new AppError("common.payload_too_large");
+		},
+	});
+
+	routes.post("/campaigns/:campaignId/pages/:id/sections", sectionBody, async (c) => {
+		const content = await readJson(c, createSectionRequestSchema);
+		const id = pages.addSection(c.req.param("campaignId"), c.req.param("id"), me(c), content);
+		return c.json({ id }, 201);
+	});
+
+	routes.put("/campaigns/:campaignId/sections/:id", sectionBody, async (c) => {
+		const content = await readJson(c, updateSectionRequestSchema);
+		pages.updateSection(c.req.param("campaignId"), c.req.param("id"), me(c), content);
+		return c.body(null, 204);
+	});
+
+	routes.put("/campaigns/:campaignId/sections/:id/position", async (c) => {
+		const { direction } = await readJson(c, moveSectionRequestSchema);
+		pages.moveSection(c.req.param("campaignId"), c.req.param("id"), me(c), direction);
+		return c.body(null, 204);
+	});
 
 	routes.put(`${resource}/visibility`, async (c) => {
 		const { visibility } = await readJson(c, setVisibilityRequestSchema);

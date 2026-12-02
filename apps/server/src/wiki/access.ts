@@ -73,3 +73,13 @@ export function canAddToCampaign(viewer: ViewerAccess, page: PageFacts): boolean
 export function seesOwner(viewer: ViewerAccess, resource: ResourceFacts): boolean {
 	return isDmOf(viewer, resource.homeCampaignId);
 }
+
+/** Edit a section: its author or a DM of its home campaign (spec: reading and editing). */
+export function canEdit(viewer: ViewerAccess, section: ResourceFacts): boolean {
+	return section.ownerId === viewer.userId || isDmOf(viewer, section.homeCampaignId);
+}
+
+/** Reorder a section: its author or a DM of the page's home campaign (E5.4). */
+export function canReorder(viewer: ViewerAccess, page: PageFacts, section: ResourceFacts): boolean {
+	return section.ownerId === viewer.userId || isDmOf(viewer, page.homeCampaignId);
+}

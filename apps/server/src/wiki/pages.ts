@@ -1,18 +1,22 @@
 import {
 	type AdminPage,
+	extractWikiLinks,
 	type HiddenInfo,
+	type LinkTargets,
 	type PageSummary,
 	type PageView,
 	type SectionView,
+	titleKeyOf,
 	topic,
 	type Visibility,
 	WIKI_PAGE_CHANGED,
 } from "@arathos/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import type { CampaignService } from "../campaigns/service.ts";
 import type { Db } from "../db/client.ts";
 import {
 	campaigns,
+	links,
 	memberships,
 	type Page,
 	pageCampaigns,
@@ -27,9 +31,11 @@ import type { Logger } from "../logging/logger.ts";
 import { noRealtime, type Realtime } from "../realtime/hub.ts";
 import {
 	canAddToCampaign,
+	canEdit,
 	canManage,
 	canReadPage,
 	canReadSection,
+	canReorder,
 	type PageFacts,
 	type SectionFacts,
 	seesOwner,
@@ -156,15 +162,146 @@ export class PageService {
 					kind: section.kind,
 					title: section.title,
 					markdown: section.markdown,
+					version: section.version,
 					hidden: header ? null : hiddenInfo(sFacts),
 					rights: {
 						manage,
 						moveHome: !header && sFacts.ownerId === viewer.userId && sFacts.state === "hidden",
+						edit: canEdit(viewer, sFacts),
+						reorder: !header && canReorder(viewer, facts, sFacts),
 					},
+					links: this.linkTargets(section, campaignId, viewer),
 					...(manage ? { shares: shareList(sFacts.shares) } : {}),
 				};
 			}),
+			backlinks: this.backlinks(page.id, campaignId, viewer),
 		};
+	}
+
+	/**
+	 * Where a section's links lead for this viewer: saved links first, then titles in the
+	 * current campaign. Only pages the viewer can read are included (E5.8).
+	 */
+	private linkTargets(section: Section, campaignId: string, viewer: ViewerAccess): LinkTargets {
+		const wanted = extractWikiLinks(section.markdown).map((link) => titleKeyOf(link.title));
+		if (wanted.length === 0) return {};
+		const saved = new Map(
+			this.db
+				.select()
+				.from(links)
+				.where(eq(links.fromSectionId, section.id))
+				.all()
+				.map((row) => [row.targetKey, row.toPageId]),
+		);
+		const byTitle = this.pagesByTitle(
+			campaignId,
+			wanted.filter((key) => !saved.has(key)),
+		);
+		const targets: LinkTargets = {};
+		const candidates = new Map<string, string>();
+		for (const key of wanted) {
+			const pageId = saved.get(key) ?? byTitle.get(key);
+			if (pageId !== undefined) candidates.set(key, pageId);
+		}
+		const loaded = new Map(
+			this.loadPages([...candidates.values()]).map((l) => [l.page.id, l.facts]),
+		);
+		for (const [key, pageId] of candidates) {
+			const facts = loaded.get(pageId);
+			if (facts === undefined || !canReadPage(viewer, facts)) continue;
+			targets[key] = { pageId, campaignId: openThrough(facts, campaignId, viewer) };
+		}
+		return targets;
+	}
+
+	/** Pages linking here, from sections the viewer can read, by title. */
+	private backlinks(pageId: string, campaignId: string, viewer: ViewerAccess) {
+		const rows = this.db
+			.select({ section: sections })
+			.from(links)
+			.innerJoin(sections, eq(sections.id, links.fromSectionId))
+			.where(eq(links.toPageId, pageId))
+			.all();
+		const fromPages = new Map(
+			this.loadPages([...new Set(rows.map((r) => r.section.pageId))]).map((l) => [l.page.id, l]),
+		);
+		const shareSets = this.shareSets(
+			"section",
+			rows.map((r) => r.section.id),
+		);
+		const result = new Map<string, { pageId: string; title: string; campaignId: string }>();
+		for (const { section } of rows) {
+			const from = fromPages.get(section.pageId);
+			if (from === undefined || from.page.id === pageId || result.has(from.page.id)) continue;
+			if (!canReadSection(viewer, from.facts, sectionFacts(section, shareSets))) continue;
+			result.set(from.page.id, {
+				pageId: from.page.id,
+				title: from.page.title,
+				campaignId: openThrough(from.facts, campaignId, viewer),
+			});
+		}
+		return [...result.values()].sort((a, b) => byTitle.compare(a.title, b.title));
+	}
+
+	/** Page ids by title key among the pages of a campaign. */
+	private pagesByTitle(campaignId: string, keys: readonly string[]): Map<string, string> {
+		if (keys.length === 0) return new Map();
+		return new Map(
+			this.db
+				.select({ id: pages.id, key: pages.titleKey })
+				.from(pages)
+				.innerJoin(pageCampaigns, eq(pageCampaigns.pageId, pages.id))
+				.where(and(eq(pageCampaigns.campaignId, campaignId), inArray(pages.titleKey, [...keys])))
+				.all()
+				.map((row) => [row.key, row.id]),
+		);
+	}
+
+	/**
+	 * Saves where a section's links lead. Links already saved keep their page, so a renamed
+	 * page stays linked; new ones are looked up by title in the current campaign.
+	 */
+	private storeLinks(sectionId: string, markdown: string, campaignId: string): void {
+		const wanted = new Set(extractWikiLinks(markdown).map((link) => titleKeyOf(link.title)));
+		const saved = this.db.select().from(links).where(eq(links.fromSectionId, sectionId)).all();
+		for (const row of saved) {
+			if (!wanted.has(row.targetKey)) {
+				this.db
+					.delete(links)
+					.where(and(eq(links.fromSectionId, sectionId), eq(links.targetKey, row.targetKey)))
+					.run();
+			}
+		}
+		const known = new Set(saved.map((row) => row.targetKey));
+		const found = this.pagesByTitle(
+			campaignId,
+			[...wanted].filter((key) => !known.has(key)),
+		);
+		for (const [targetKey, toPageId] of found) {
+			this.db.insert(links).values({ fromSectionId: sectionId, targetKey, toPageId }).run();
+		}
+	}
+
+	/**
+	 * A new page picks up links already written to its title in its campaign, so its
+	 * backlinks are complete from the start.
+	 */
+	private linkExisting(pageId: string, campaignId: string, key: string): void {
+		const candidates = this.db
+			.select({ id: sections.id, markdown: sections.markdown })
+			.from(sections)
+			.innerJoin(pageCampaigns, eq(pageCampaigns.pageId, sections.pageId))
+			.where(and(eq(pageCampaigns.campaignId, campaignId), like(sections.markdown, "%[[%")))
+			.all();
+		for (const section of candidates) {
+			if (!extractWikiLinks(section.markdown).some((link) => titleKeyOf(link.title) === key))
+				continue;
+			this.db
+				.insert(links)
+				.values({ fromSectionId: section.id, targetKey: key, toPageId: pageId })
+				.onConflictDoNothing()
+				.run();
+		}
 	}
 
 	// --- Creating --------------------------------------------------------------------------
@@ -209,6 +346,7 @@ export class PageService {
 				})
 				.run();
 		});
+		this.linkExisting(page.id, campaignId, page.titleKey);
 		this.logger.info({ campaignId, pageId: page.id, state }, "wiki.page_created");
 		this.changed(page.id, new Set());
 		return { id: page.id, title: page.title, hidden: state === "hidden" };
@@ -242,7 +380,7 @@ export class PageService {
 				pageId: page.id,
 				kind: "section",
 				position: (last?.position ?? 0) + 1,
-				title: content.title,
+				title: content.title.trim(),
 				markdown: content.markdown,
 				authorId: userId,
 				homeCampaignId: campaignId,
@@ -251,9 +389,78 @@ export class PageService {
 				updatedAt: now,
 			})
 			.run();
+		this.storeLinks(id, content.markdown, campaignId);
 		this.logger.info({ campaignId, pageId, sectionId: id }, "wiki.section_added");
 		this.changed(page.id, new Set(), { sectionId: id });
 		return id;
+	}
+
+	/**
+	 * Saves a section's title and Markdown (E5.5): its author, or a DM of its home campaign.
+	 * A save based on an older version is refused, so nobody overwrites a newer change.
+	 */
+	updateSection(
+		campaignId: string,
+		sectionId: string,
+		userId: string,
+		content: { title: string; markdown: string; version: number },
+	): void {
+		const viewer = this.viewer(userId);
+		const target = this.locate(campaignId, "section", sectionId, viewer);
+		if (!canEdit(viewer, target)) throw new AppError("common.forbidden");
+		if (target.version !== content.version) throw new AppError("common.conflict");
+		const before = this.readersOf(target.pageId, sectionId);
+		this.db
+			.update(sections)
+			.set({
+				title: target.kind === "header" ? "" : content.title.trim(),
+				markdown: content.markdown,
+				version: target.version + 1,
+				updatedAt: this.now(),
+			})
+			.where(eq(sections.id, sectionId))
+			.run();
+		this.storeLinks(sectionId, content.markdown, campaignId);
+		this.logger.info({ campaignId, pageId: target.pageId, sectionId }, "wiki.section_saved");
+		this.changed(target.pageId, before, { sectionId });
+	}
+
+	/**
+	 * Moves a section one place up or down among the sections the viewer can read (E5.4):
+	 * its author, or a DM of the page's home campaign. The header stays first.
+	 */
+	moveSection(campaignId: string, sectionId: string, userId: string, direction: "up" | "down") {
+		const viewer = this.viewer(userId);
+		const target = this.locate(campaignId, "section", sectionId, viewer);
+		const { facts: pageFacts } = this.readable(campaignId, target.pageId, viewer);
+		if (target.kind === "header" || !canReorder(viewer, pageFacts, target))
+			throw new AppError("common.forbidden");
+		const all = this.db
+			.select()
+			.from(sections)
+			.where(and(eq(sections.pageId, target.pageId), eq(sections.kind, "section")))
+			.orderBy(sections.position)
+			.all();
+		const shareSets = this.shareSets(
+			"section",
+			all.map((s) => s.id),
+		);
+		const visible = all.filter((s) =>
+			canReadSection(viewer, pageFacts, sectionFacts(s, shareSets)),
+		);
+		const index = visible.findIndex((s) => s.id === sectionId);
+		const other = visible[direction === "up" ? index - 1 : index + 1];
+		const self = visible[index];
+		if (other === undefined || self === undefined) return;
+		this.db.transaction((tx) => {
+			tx.update(sections).set({ position: other.position }).where(eq(sections.id, self.id)).run();
+			tx.update(sections).set({ position: self.position }).where(eq(sections.id, other.id)).run();
+		});
+		this.logger.info(
+			{ campaignId, pageId: target.pageId, sectionId, direction },
+			"wiki.section_moved",
+		);
+		this.changed(target.pageId, this.readersOf(target.pageId, sectionId), { sectionId });
 	}
 
 	// --- Visibility ------------------------------------------------------------------------
@@ -633,6 +840,12 @@ export class PageService {
 			this.realtime.publish(topic("campaign", id), WIKI_PAGE_CHANGED, { pageId, notify });
 		}
 	}
+}
+
+/** The campaign to open a page through: the current one if it's there, else one the viewer is in. */
+function openThrough(page: PageFacts, current: string, viewer: ViewerAccess): string {
+	if (page.campaignIds.includes(current)) return current;
+	return page.campaignIds.find((id) => viewer.roles.has(id)) ?? current;
 }
 
 const sectionOf = (kind: ResourceKind, id: string) => (kind === "section" ? id : undefined);
