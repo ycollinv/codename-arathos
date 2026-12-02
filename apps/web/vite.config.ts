@@ -13,5 +13,23 @@ export default defineConfig({
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,
+		rolldownOptions: {
+			output: {
+				// Libraries change less often than app code: separate files stay cached
+				// across updates, and no single file grows past Vite's 500 KB warning.
+				codeSplitting: {
+					groups: [
+						{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+						{ name: "tanstack", test: /node_modules[\\/]@tanstack[\\/]/ },
+						{
+							name: "react-aria",
+							test: /node_modules[\\/](react-aria-components|react-aria|react-stately|@react-aria|@react-stately|@react-types|@internationalized|@swc)[\\/]/,
+						},
+						{ name: "i18n", test: /node_modules[\\/](i18next|react-i18next)[\\/]/ },
+						{ name: "zod", test: /node_modules[\\/]zod[\\/]/ },
+					],
+				},
+			},
+		},
 	},
 });
