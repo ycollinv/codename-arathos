@@ -1,0 +1,33 @@
+{
+	"app": {
+		"name": "Arathos",
+		"skipToContent": "Skip to content"
+	},
+	"common": {
+		"loading": "Loading…",
+		"retry": "Try again"
+	},
+	"home": {
+		"title": "Arathos",
+		"serverVersion": "Server version {{version}}"
+	},
+	"notFound": {
+		"title": "Page not found",
+		"body": "There is nothing at this address.",
+		"home": "Go to the home page"
+	},
+	"errors": {
+		"title": "Something went wrong",
+		"reference": "Reference: {{correlationId}}",
+		"common": {
+			"internal": "The server ran into a problem.",
+			"not_found": "That could not be found.",
+			"validation_failed": "Some of the information sent was not valid.",
+			"payload_too_large": "That is too large to send."
+		},
+		"client": {
+			"network": "Can't reach the server. Check your connection.",
+			"bad_response": "The server sent an unexpected answer."
+		}
+	}
+}

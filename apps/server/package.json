@@ -6,11 +6,19 @@
 	"scripts": {
 		"dev": "bun --watch src/index.ts",
 		"start": "bun src/index.ts",
+		"db:generate": "drizzle-kit generate",
 		"typecheck": "tsc --noEmit",
 		"test": "bun test --coverage",
 		"build": "bun build src/index.ts --target bun --outdir dist"
 	},
 	"dependencies": {
-		"@arathos/shared": "workspace:*"
+		"@arathos/shared": "workspace:*",
+		"drizzle-orm": "^0.45.4",
+		"hono": "^4.13.23",
+		"pino": "^10.4.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"drizzle-kit": "^0.31.11"
 	}
 }

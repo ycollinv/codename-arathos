@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadConfig } from "./config.ts";
+import { openDatabase } from "./db/client.ts";
+import { logs } from "./db/schema.ts";
+import { startServer } from "./server.ts";
+import { MIGRATIONS_FOLDER, tempDir } from "./test-utils.ts";
+
+let dir: ReturnType<typeof tempDir>;
+let stdout: ReturnType<typeof spyOn>;
+beforeEach(() => {
+	dir = tempDir();
+	stdout = spyOn(process.stdout, "write").mockImplementation(() => true);
+});
+afterEach(() => {
+	stdout.mockRestore();
+	dir.cleanup();
+});
+
+const configFor = (dataDir: string) =>
+	loadConfig({ DATA_DIR: dataDir, PORT: "1", HOST: "127.0.0.1", APP_VERSION: "9.9.9" });
+
+describe("startServer", () => {
+	test("creates the data folder, migrates, serves and stops", async () => {
+		const config = { ...configFor(join(dir.path, "data")), port: 0 };
+		const server = startServer(config, MIGRATIONS_FOLDER);
+		try {
+			const response = await fetch(new URL("/api/health", server.url));
+			expect(await response.json()).toEqual({ status: "ok", version: "9.9.9" });
+			const events = server.db
+				.select()
+				.from(logs)
+				.all()
+				.map((row) => row.event);
+			expect(events).toEqual(["logs.purged", "server.started", "http.request"]);
+		} finally {
+			await server.stop();
+		}
+	});
+
+	test("a failed migration stops start-up and leaves the data untouched", () => {
+		const dataDir = join(dir.path, "data");
+		const first = startServer({ ...configFor(dataDir), port: 0 }, MIGRATIONS_FOLDER);
+		const before = first.db.select().from(logs).all().length;
+		void first.stop();
+
+		const broken = join(dir.path, "broken");
+		mkdirSync(join(broken, "meta"), { recursive: true });
+		writeFileSync(join(broken, "0000_init.sql"), "THIS IS NOT SQL;");
+		writeFileSync(
+			join(broken, "meta", "_journal.json"),
+			JSON.stringify({
+				version: "7",
+				dialect: "sqlite",
+				entries: [
+					{ idx: 0, version: "6", when: Date.now() + 1000, tag: "0000_init", breakpoints: true },
+				],
+			}),
+		);
+
+		expect(() => startServer({ ...configFor(dataDir), port: 0 }, broken)).toThrow();
+		const logged = stdout.mock.calls.map((call: unknown[]) => String(call[0])).join("");
+		expect(logged).toContain('"event":"db.migration_failed"');
+
+		const db = openDatabase(join(dataDir, "arathos.db"));
+		expect(db.select().from(logs).all().length).toBeGreaterThanOrEqual(before);
+		db.$client.close();
+	});
+});

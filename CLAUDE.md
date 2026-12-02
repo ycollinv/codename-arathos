@@ -50,6 +50,11 @@ docs/adr/           architecture decision records
 
 Workspace packages are imported as TypeScript source; only the apps build.
 
+Server: `src/http/` (Hono app, error codes, static serving), `src/db/` (schema, client,
+migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table).
+Web: `src/app/` (router, providers), `src/routes/` (pages), `src/components/`,
+`src/lib/` (API client, client logger), `src/i18n/` (English strings).
+
 ## Commands
 
 Run from the repository root:
@@ -57,6 +62,7 @@ Run from the repository root:
 | Command                             | What it does                                  |
 | ----------------------------------- | --------------------------------------------- |
 | `bun install`                       | Install everything and set up the git hooks   |
+| `bun run dev`                       | API on :3000 and Vite on :5173 (proxies /api) |
 | `bun run check`                     | Typecheck, lint, test and build: what CI runs |
 | `bun run typecheck`                 | `tsc` in every package                        |
 | `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                     |
@@ -71,5 +77,10 @@ Run from the repository root:
 - Relative imports include the `.ts` extension.
 - Tests sit next to the code as `*.test.ts(x)`. Server, shared and scripts use `bun:test`;
   the web app uses Vitest.
+- New error codes go in `packages/shared/src/errors.ts`, with an HTTP status in
+  `apps/server/src/http/errors.ts` and an English message under `errors.<code>`.
+- Log with dotted events and scalar meta: `logger.info({ pageId }, "wiki.page_opened")`.
+  Errors are logged with `errorFields(error)`, never their message.
+- Schema changes: edit `apps/server/src/db/schema.ts`, run `db:generate`, commit the SQL.
 - Git hooks (lefthook): Biome on staged files before each commit, and a Conventional
   Commits check on each commit message.
