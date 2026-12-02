@@ -5,10 +5,22 @@ import type { DestinationStream } from "pino";
 
 export const MIGRATIONS_FOLDER = resolve(import.meta.dir, "../drizzle");
 
-/** A fresh temporary directory, removed by the returned cleanup function. */
+/** A fresh temporary directory, removed (best effort) by the returned cleanup function. */
 export function tempDir(prefix = "arathos-test-"): { path: string; cleanup: () => void } {
 	const path = mkdtempSync(join(tmpdir(), prefix));
-	return { path, cleanup: () => rmSync(path, { recursive: true, force: true }) };
+	return {
+		path,
+		cleanup: () => {
+			// Bun closes a SQLite file only once its cached statements are garbage collected,
+			// and Windows refuses to delete a file that is still open.
+			Bun.gc(true);
+			try {
+				rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+			} catch {
+				// Still locked on Windows: the folder is in the OS temp directory, which is cleaned.
+			}
+		},
+	};
 }
 
 /** A pino destination that keeps every line, parsed, for assertions. */

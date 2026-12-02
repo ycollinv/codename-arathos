@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isAbsolute } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { ConfigError, loadConfig } from "./config.ts";
 
 describe("loadConfig", () => {
@@ -11,7 +11,7 @@ describe("loadConfig", () => {
 		expect(config.version).toBe("dev");
 		expect(isAbsolute(config.dataDir)).toBe(true);
 		expect(config.databasePath.startsWith(config.dataDir)).toBe(true);
-		expect(config.webDistDir.endsWith("web/dist")).toBe(true);
+		expect(config.webDistDir.endsWith(join("web", "dist"))).toBe(true);
 	});
 
 	test("reads every variable", () => {
@@ -26,9 +26,9 @@ describe("loadConfig", () => {
 		expect(config).toEqual({
 			host: "127.0.0.1",
 			port: 8080,
-			dataDir: "/data",
-			databasePath: "/data/arathos.db",
-			webDistDir: "/app/web",
+			dataDir: resolve("/data"),
+			databasePath: resolve("/data", "arathos.db"),
+			webDistDir: resolve("/app/web"),
 			logLevel: "debug",
 			version: "1.2.3",
 		});
