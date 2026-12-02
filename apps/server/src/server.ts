@@ -80,7 +80,8 @@ export async function startServer(
 		logger,
 		async stop() {
 			clearInterval(retention);
-			await server.stop();
+			// Close keep-alive connections too (the browser and the Vite proxy hold some open).
+			await server.stop(true);
 			logger.info("server.stopped");
 			logger.flush();
 			db.$client.close();
