@@ -29,6 +29,7 @@ describe("loadConfig", () => {
 		expect(config.trustProxy).toBe(true);
 		expect(config.bootstrapAdmin).toBeUndefined();
 		expect(isAbsolute(config.dataDir)).toBe(true);
+		expect(config.dataDir.endsWith(join("server", "data"))).toBe(true);
 		expect(config.databasePath.startsWith(config.dataDir)).toBe(true);
 		expect(config.webDistDir.endsWith(join("web", "dist"))).toBe(true);
 	});

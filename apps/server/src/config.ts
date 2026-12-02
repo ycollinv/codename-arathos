@@ -9,7 +9,7 @@ import { z } from "zod";
 const envSchema = z.object({
 	HOST: z.string().min(1).default("0.0.0.0"),
 	PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-	DATA_DIR: z.string().min(1).default("./data"),
+	DATA_DIR: z.string().min(1).optional(),
 	WEB_DIST_DIR: z.string().min(1).optional(),
 	LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 	APP_VERSION: z.string().min(1).default("dev"),
@@ -42,6 +42,8 @@ export class ConfigError extends Error {
 }
 
 const DEFAULT_WEB_DIST_DIR = resolve(import.meta.dir, "../../web/dist");
+/** apps/server/data, wherever the command is run from; Docker sets DATA_DIR. */
+const DEFAULT_DATA_DIR = resolve(import.meta.dir, "../data");
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
 	const parsed = envSchema.safeParse(env);
@@ -54,7 +56,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
 			values.ADMIN_USERNAME === undefined ? "ADMIN_USERNAME" : "ADMIN_PASSWORD",
 		]);
 	}
-	const dataDir = resolve(values.DATA_DIR);
+	const dataDir = resolve(values.DATA_DIR ?? DEFAULT_DATA_DIR);
 	return {
 		host: values.HOST,
 		port: values.PORT,

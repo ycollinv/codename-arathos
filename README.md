@@ -9,14 +9,14 @@ Work in progress. Setup and update instructions arrive with the first deployable
 
 The server reads environment variables only. All are optional.
 
-| Variable       | Default         | Meaning                                                    |
-| -------------- | --------------- | ---------------------------------------------------------- |
-| `PORT`         | `3000`          | HTTP port                                                  |
-| `HOST`         | `0.0.0.0`       | Address to listen on                                       |
-| `DATA_DIR`     | `./data`        | Data folder: the SQLite database (`arathos.db`) and assets |
-| `LOG_LEVEL`    | `info`          | `debug`, `info`, `warn` or `error`                         |
-| `APP_VERSION`  | `dev`           | Version shown by `/api/health`; set by the Docker image    |
-| `WEB_DIST_DIR` | `apps/web/dist` | Built web app to serve                                     |
+| Variable       | Default            | Meaning                                                    |
+| -------------- | ------------------ | ---------------------------------------------------------- |
+| `PORT`         | `3000`             | HTTP port                                                  |
+| `HOST`         | `0.0.0.0`          | Address to listen on                                       |
+| `DATA_DIR`     | `apps/server/data` | Data folder: the SQLite database (`arathos.db`) and assets |
+| `LOG_LEVEL`    | `info`             | `debug`, `info`, `warn` or `error`                         |
+| `APP_VERSION`  | `dev`              | Version shown by `/api/health`; set by the Docker image    |
+| `WEB_DIST_DIR` | `apps/web/dist`    | Built web app to serve                                     |
 
 ### First admin
 
