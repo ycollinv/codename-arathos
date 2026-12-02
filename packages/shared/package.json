@@ -10,5 +10,8 @@
 		"typecheck": "tsc --noEmit",
 		"test": "bun test --coverage",
 		"build": "tsc --noEmit"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
 	}
 }

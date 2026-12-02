@@ -5,14 +5,37 @@ campaigns, plus a live session layer where DM and player dashboards drive a disp
 
 Work in progress. Setup and update instructions arrive with the first deployable image.
 
+## Configuration
+
+The server reads environment variables only. All are optional.
+
+| Variable       | Default         | Meaning                                                    |
+| -------------- | --------------- | ---------------------------------------------------------- |
+| `PORT`         | `3000`          | HTTP port                                                  |
+| `HOST`         | `0.0.0.0`       | Address to listen on                                       |
+| `DATA_DIR`     | `./data`        | Data folder: the SQLite database (`arathos.db`) and assets |
+| `LOG_LEVEL`    | `info`          | `debug`, `info`, `warn` or `error`                         |
+| `APP_VERSION`  | `dev`           | Version shown by `/api/health`; set by the Docker image    |
+| `WEB_DIST_DIR` | `apps/web/dist` | Built web app to serve                                     |
+
+Database migrations run automatically at start-up. If one fails, the server stops and the
+data is left untouched.
+
 ## Development
 
 Requires [Bun](https://bun.sh) 1.4.4 or later.
 
 ```sh
 bun install       # installs dependencies and the git hooks
+bun run dev       # API on :3000 and the web app on http://localhost:5173
 bun run check     # typecheck, lint, test and build, as CI does
 ```
+
+To run the production build locally: `bun run build`, then `bun run start` and open
+http://localhost:3000.
+
+After changing `apps/server/src/db/schema.ts`, run `bun run --filter @arathos/server db:generate`
+to write a new migration, and commit it.
 
 Conventions are in [CLAUDE.md](CLAUDE.md); decisions and their reasons are in
 [docs/adr/](docs/adr/README.md).

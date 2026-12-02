@@ -1,0 +1,109 @@
+import {
+	type ClientLogEntry,
+	CORRELATION_HEADER,
+	clientLogBatchSchema,
+	correlationIdOrNew,
+	type ErrorCode,
+	type ErrorResponse,
+	type HealthResponse,
+} from "@arathos/shared";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { currentLogContext, runWithLogContext } from "../logging/context.ts";
+import { errorFields, type Logger } from "../logging/logger.ts";
+import { AppError, ERROR_STATUS } from "./errors.ts";
+import { serveWebApp } from "./static.ts";
+
+export interface AppDeps {
+	logger: Logger;
+	version: string;
+	/** Built web app to serve for non-API routes; omitted in tests and in development. */
+	webDistDir?: string;
+}
+
+const CLIENT_LOG_BODY_LIMIT = 64 * 1024;
+
+function errorBody(code: ErrorCode): ErrorResponse {
+	return { error: { code, correlationId: currentLogContext()?.correlationId ?? "unknown0" } };
+}
+
+function sendError(c: Context, code: ErrorCode, status: ContentfulStatusCode = ERROR_STATUS[code]) {
+	return c.json(errorBody(code), status);
+}
+
+function outcomeOf(status: number): "ok" | "client_error" | "server_error" {
+	if (status >= 500) return "server_error";
+	return status >= 400 ? "client_error" : "ok";
+}
+
+export function createApp(deps: AppDeps): Hono {
+	const { logger } = deps;
+	const clientLogger = logger.child({ source: "client" });
+	const app = new Hono();
+
+	// One correlation ID per request: the browser's, or a new one. It is echoed back,
+	// and every log line written while handling the request carries it.
+	app.use(async (c, next) => {
+		const correlationId = correlationIdOrNew(c.req.header(CORRELATION_HEADER));
+		c.header(CORRELATION_HEADER, correlationId);
+		await runWithLogContext({ correlationId }, async () => {
+			const started = performance.now();
+			await next();
+			const status = c.res.status;
+			logger.info(
+				{
+					method: c.req.method,
+					path: c.req.path,
+					status,
+					durationMs: Math.round((performance.now() - started) * 10) / 10,
+					outcome: outcomeOf(status),
+				},
+				"http.request",
+			);
+		});
+	});
+
+	app.onError((error, c) => {
+		if (error instanceof AppError) return sendError(c, error.code, error.status);
+		logger.error(errorFields(error), "http.unhandled_error");
+		return sendError(c, "common.internal");
+	});
+
+	const api = new Hono();
+
+	api.get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: deps.version }));
+
+	api.post(
+		"/logs",
+		bodyLimit({
+			maxSize: CLIENT_LOG_BODY_LIMIT,
+			onError: (c) => sendError(c, "common.payload_too_large"),
+		}),
+		async (c) => {
+			const body: unknown = await c.req.json().catch(() => undefined);
+			const parsed = clientLogBatchSchema.safeParse(body);
+			if (!parsed.success) throw new AppError("common.validation_failed");
+			for (const entry of parsed.data.entries) writeClientEntry(clientLogger, entry);
+			return c.body(null, 204);
+		},
+	);
+
+	api.notFound((c) => sendError(c, "common.not_found"));
+	app.route("/api", api);
+
+	if (deps.webDistDir !== undefined) app.use("*", serveWebApp(deps.webDistDir));
+	app.notFound((c) => sendError(c, "common.not_found"));
+
+	return app;
+}
+
+/** Stores one browser log entry; the request's correlation ID is replaced by the entry's own. */
+function writeClientEntry(clientLogger: Logger, entry: ClientLogEntry): void {
+	const fields = {
+		...entry.meta,
+		clientTs: entry.ts,
+		...(entry.correlationId === undefined ? {} : { correlationId: entry.correlationId }),
+	};
+	clientLogger[entry.level](fields, entry.event);
+}

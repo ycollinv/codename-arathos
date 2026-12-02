@@ -28,3 +28,4 @@ records _why_ a choice was made and what it rules out.
 | [0010](0010-repository-workflow-and-tooling.md) | Repository workflow and tooling                                | Accepted |
 | [0011](0011-hosting-and-updates.md)             | Docker image on GHCR, exposed through Tailscale Funnel         | Accepted |
 | [0012](0012-public-repository.md)               | Public repository                                              | Accepted |
+| [0013](0013-server-and-web-conventions.md)      | Server and web app conventions                                 | Proposed |
