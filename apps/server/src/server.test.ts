@@ -24,7 +24,7 @@ const configFor = (dataDir: string) =>
 describe("startServer", () => {
 	test("creates the data folder, migrates, serves and stops", async () => {
 		const config = { ...configFor(join(dir.path, "data")), port: 0 };
-		const server = startServer(config, MIGRATIONS_FOLDER);
+		const server = await startServer(config, MIGRATIONS_FOLDER);
 		try {
 			const response = await fetch(new URL("/api/health", server.url));
 			expect(await response.json()).toEqual({ status: "ok", version: "9.9.9" });
@@ -34,16 +34,17 @@ describe("startServer", () => {
 				.all()
 				.map((row) => row.event);
 			expect(events).toEqual(["logs.purged", "server.started", "http.request"]);
+			expect(server.auth).toBeDefined();
 		} finally {
 			await server.stop();
 		}
 	});
 
-	test("a failed migration stops start-up and leaves the data untouched", () => {
+	test("a failed migration stops start-up and leaves the data untouched", async () => {
 		const dataDir = join(dir.path, "data");
-		const first = startServer({ ...configFor(dataDir), port: 0 }, MIGRATIONS_FOLDER);
+		const first = await startServer({ ...configFor(dataDir), port: 0 }, MIGRATIONS_FOLDER);
 		const before = first.db.select().from(logs).all().length;
-		void first.stop();
+		await first.stop();
 
 		const broken = join(dir.path, "broken");
 		mkdirSync(join(broken, "meta"), { recursive: true });
@@ -59,12 +60,44 @@ describe("startServer", () => {
 			}),
 		);
 
-		expect(() => startServer({ ...configFor(dataDir), port: 0 }, broken)).toThrow();
+		await expect(startServer({ ...configFor(dataDir), port: 0 }, broken)).rejects.toThrow();
 		const logged = stdout.mock.calls.map((call: unknown[]) => String(call[0])).join("");
 		expect(logged).toContain('"event":"db.migration_failed"');
 
 		const db = openDatabase(join(dataDir, "arathos.db"));
 		expect(db.select().from(logs).all().length).toBeGreaterThanOrEqual(before);
 		db.$client.close();
+	});
+});
+
+describe("first admin", () => {
+	test("is created from environment variables, and ignored once an admin exists", async () => {
+		const env = {
+			DATA_DIR: join(dir.path, "data"),
+			ADMIN_USERNAME: "Yannik",
+			ADMIN_PASSWORD: "first-password",
+		};
+		const first = await startServer({ ...loadConfig(env), port: 0 }, MIGRATIONS_FOLDER);
+		const admins = () => first.db.query.users.findMany().sync();
+		expect(admins().map((u) => [u.username, u.isAdmin])).toEqual([["Yannik", true]]);
+		await first.stop();
+
+		const second = await startServer(
+			{ ...loadConfig({ ...env, ADMIN_USERNAME: "someone-else" }), port: 0 },
+			MIGRATIONS_FOLDER,
+		);
+		expect(
+			second.db.query.users
+				.findMany()
+				.sync()
+				.map((u) => u.username),
+		).toEqual(["Yannik"]);
+		const events = second.db
+			.select()
+			.from(logs)
+			.all()
+			.map((row) => row.event);
+		expect(events).toContain("admin.bootstrap_ignored");
+		await second.stop();
 	});
 });

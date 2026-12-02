@@ -7,6 +7,8 @@ export function createQueryClient(logger: ClientLogger): QueryClient {
 	return new QueryClient({
 		queryCache: new QueryCache({
 			onError(error) {
+				// Not being signed in is an expected answer: the route guards handle it.
+				if (error instanceof ApiError && error.code === "auth.unauthenticated") return;
 				if (error instanceof ApiError) {
 					logger.log(
 						"warn",

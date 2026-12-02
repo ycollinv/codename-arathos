@@ -1,0 +1,88 @@
+import {
+	type ChangePasswordRequest,
+	type CorrelationId,
+	createInviteResponseSchema,
+	inviteCheckResponseSchema,
+	listInvitesResponseSchema,
+	meResponseSchema,
+	type PublicUser,
+	type SignInRequest,
+	type SignUpRequest,
+} from "@arathos/shared";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { z } from "zod";
+import { ApiError, apiRequest } from "./api.ts";
+
+const noContent = z.undefined();
+
+function json(method: string, body?: unknown): RequestInit {
+	return body === undefined
+		? { method }
+		: { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+}
+
+const withId = (correlationId?: CorrelationId) =>
+	correlationId === undefined ? {} : { correlationId };
+
+export const meQuery = queryOptions({
+	queryKey: ["me"] as const,
+	queryFn: () => apiRequest("/api/auth/me", meResponseSchema).then((r) => r.user),
+	staleTime: 5 * 60 * 1000,
+});
+
+/** The signed-in user, or null when there is no valid session. Other failures throw. */
+export async function fetchMe(queryClient: QueryClient): Promise<PublicUser | null> {
+	try {
+		return await queryClient.fetchQuery(meQuery);
+	} catch (error) {
+		if (error instanceof ApiError && error.code === "auth.unauthenticated") return null;
+		throw error;
+	}
+}
+
+export const signIn = (body: SignInRequest, correlationId?: CorrelationId) =>
+	apiRequest("/api/auth/sign-in", meResponseSchema, {
+		init: json("POST", body),
+		...withId(correlationId),
+	}).then((r) => r.user);
+
+export const signOut = (correlationId?: CorrelationId) =>
+	apiRequest("/api/auth/sign-out", noContent, { init: json("POST"), ...withId(correlationId) });
+
+export const changePassword = (body: ChangePasswordRequest, correlationId?: CorrelationId) =>
+	apiRequest("/api/auth/password", noContent, {
+		init: json("POST", body),
+		...withId(correlationId),
+	});
+
+export const checkInvite = (token: string) =>
+	apiRequest(`/api/invites/${encodeURIComponent(token)}`, inviteCheckResponseSchema);
+
+export const acceptInvite = (token: string, body: SignUpRequest, correlationId?: CorrelationId) =>
+	apiRequest(`/api/invites/${encodeURIComponent(token)}/accept`, meResponseSchema, {
+		init: json("POST", body),
+		...withId(correlationId),
+	}).then((r) => r.user);
+
+export const adminInvitesQuery = queryOptions({
+	queryKey: ["admin", "invites"] as const,
+	queryFn: () => apiRequest("/api/admin/invites", listInvitesResponseSchema).then((r) => r.invites),
+});
+
+export const createInvite = (correlationId?: CorrelationId) =>
+	apiRequest("/api/admin/invites", createInviteResponseSchema, {
+		init: json("POST"),
+		...withId(correlationId),
+	});
+
+export const revokeInvite = (id: string, correlationId?: CorrelationId) =>
+	apiRequest(`/api/admin/invites/${encodeURIComponent(id)}`, noContent, {
+		init: json("DELETE"),
+		...withId(correlationId),
+	});
+
+/** Only same-site paths are followed after sign-in, so a link can't send users elsewhere. */
+export function safeRedirect(target: string | undefined): string {
+	if (target === undefined || !target.startsWith("/") || target.startsWith("//")) return "/";
+	return target;
+}

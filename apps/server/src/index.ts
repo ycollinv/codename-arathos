@@ -18,9 +18,9 @@ try {
 	throw error;
 }
 
-let server: ReturnType<typeof startServer>;
+let server: Awaited<ReturnType<typeof startServer>>;
 try {
-	server = startServer(config, MIGRATIONS_FOLDER);
+	server = await startServer(config, MIGRATIONS_FOLDER);
 } catch {
 	// Already logged as db.migration_failed; the data is untouched.
 	process.exit(1);

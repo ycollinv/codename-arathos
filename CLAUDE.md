@@ -50,10 +50,17 @@ docs/adr/           architecture decision records
 
 Workspace packages are imported as TypeScript source; only the apps build.
 
-Server: `src/http/` (Hono app, error codes, static serving), `src/db/` (schema, client,
-migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table).
-Web: `src/app/` (router, providers), `src/routes/` (pages), `src/components/`,
-`src/lib/` (API client, client logger), `src/i18n/` (English strings).
+Server: `src/http/` (Hono app, routes, sessions and CSRF, error codes, static serving),
+`src/auth/` (accounts, sessions, invites, rate limits), `src/db/` (schema, client,
+migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table),
+`src/cli/` (commands such as `create-admin`).
+Web: `src/app/` (router and route guards, providers), `src/routes/` (pages),
+`src/components/`, `src/lib/` (API client and calls, client logger, validation),
+`src/i18n/` (English strings).
+
+Tests: server tests build the whole app with `createTestApp()` from `src/test-utils.ts`
+(real SQLite, controllable clock); web tests use `renderApp()` and `fakeApi()` from
+`src/test/`.
 
 ## Commands
 
@@ -81,6 +88,10 @@ Run from the repository root:
   `apps/server/src/http/errors.ts` and an English message under `errors.<code>`.
 - Log with dotted events and scalar meta: `logger.info({ pageId }, "wiki.page_opened")`.
   Errors are logged with `errorFields(error)`, never their message.
+- Never log credentials: tokens, passwords, cookies. Paths with tokens are logged with a
+  placeholder (`loggablePath`, and the router's `nav.resolved`).
+- Routes needing a user use `requireUser` / `requireAdmin`; read the user with
+  `currentAuth(c)`. Writes from other sites are refused by `originCheck`.
 - Schema changes: edit `apps/server/src/db/schema.ts`, run `db:generate`, commit the SQL.
 - Git hooks (lefthook): Biome on staged files before each commit, and a Conventional
   Commits check on each commit message.

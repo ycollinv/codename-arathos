@@ -9,7 +9,8 @@
 	},
 	"home": {
 		"title": "Arathos",
-		"serverVersion": "Server version {{version}}"
+		"serverVersion": "Server version {{version}}",
+		"signedInAs": "Signed in as {{username}}"
 	},
 	"notFound": {
 		"title": "Page not found",
@@ -23,11 +24,86 @@
 			"internal": "The server ran into a problem.",
 			"not_found": "That could not be found.",
 			"validation_failed": "Some of the information sent was not valid.",
-			"payload_too_large": "That is too large to send."
+			"payload_too_large": "That is too large to send.",
+			"forbidden": "You don't have access to that.",
+			"cross_origin": "That request came from another site and was blocked.",
+			"rate_limited": "Too many attempts. Try again in 15 minutes."
 		},
 		"client": {
 			"network": "Can't reach the server. Check your connection.",
 			"bad_response": "The server sent an unexpected answer."
+		},
+		"auth": {
+			"unauthenticated": "Your session has ended. Sign in again.",
+			"invalid_credentials": "Wrong username or password.",
+			"username_taken": "That username is taken.",
+			"wrong_password": "The current password is wrong."
+		},
+		"invite": {
+			"not_found": "This invite link isn't valid.",
+			"expired": "This invite link has expired. Ask for a new one.",
+			"used": "This invite link has already been used.",
+			"revoked": "This invite link was revoked.",
+			"not_pending": "This invite can no longer be revoked."
+		}
+	},
+	"nav": {
+		"label": "Main",
+		"home": "Home",
+		"account": "Account",
+		"invites": "Invites",
+		"signOut": "Sign out"
+	},
+	"fields": {
+		"username": "Username",
+		"password": "Password",
+		"currentPassword": "Current password",
+		"newPassword": "New password"
+	},
+	"validation": {
+		"required": "This field is required.",
+		"usernameTooShort": "Use at least {{min}} characters.",
+		"usernameTooLong": "Use at most {{max}} characters.",
+		"usernameCharacters": "Use only letters, digits, dots, underscores and hyphens.",
+		"passwordTooShort": "Use at least {{min}} characters.",
+		"passwordTooLong": "Use at most {{max}} characters."
+	},
+	"signIn": {
+		"title": "Sign in",
+		"submit": "Sign in"
+	},
+	"invite": {
+		"title": "Create your account",
+		"intro": "Choose a username and a password to join.",
+		"submit": "Create account"
+	},
+	"account": {
+		"title": "Account",
+		"changePassword": "Change password",
+		"submit": "Change password",
+		"passwordChanged": "Password changed. Your other devices were signed out."
+	},
+	"admin": {
+		"invites": {
+			"title": "Invites",
+			"create": "Create invite link",
+			"newLink": "New invite link",
+			"shownOnce": "Copy it now: it is shown only once and works for 24 hours.",
+			"copy": "Copy link",
+			"copied": "Copied.",
+			"empty": "No invites yet.",
+			"created": "Created",
+			"expires": "Expires",
+			"statusHeader": "Status",
+			"actions": "Actions",
+			"usedBy": "Used by {{username}}",
+			"revoke": "Revoke",
+			"status": {
+				"pending": "Pending",
+				"used": "Used",
+				"expired": "Expired",
+				"revoked": "Revoked"
+			}
 		}
 	}
 }

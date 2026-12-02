@@ -1,5 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { LOG_RETENTION_DAYS } from "@arathos/shared";
+import { createRateLimiters } from "./auth/rate-limit.ts";
+import { AuthService } from "./auth/service.ts";
 import type { Config } from "./config.ts";
 import { type Db, openDatabase } from "./db/client.ts";
 import { runMigrations } from "./db/migrate.ts";
@@ -12,15 +14,19 @@ const RETENTION_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export interface StartedServer {
 	url: URL;
 	db: Db;
+	auth: AuthService;
 	logger: Logger;
 	stop(): Promise<void>;
 }
 
 /**
  * Starts the server: opens the database, applies migrations (a failure stops
- * start-up with the data untouched), then serves HTTP.
+ * start-up with the data untouched), creates the first admin if asked to, then serves HTTP.
  */
-export function startServer(config: Config, migrationsFolder: string): StartedServer {
+export async function startServer(
+	config: Config,
+	migrationsFolder: string,
+): Promise<StartedServer> {
 	const bootLogger = createLogger({ level: config.logLevel, destinations: [process.stdout] });
 
 	mkdirSync(config.dataDir, { recursive: true });
@@ -37,21 +43,40 @@ export function startServer(config: Config, migrationsFolder: string): StartedSe
 		level: config.logLevel,
 		destinations: [process.stdout, sqliteLogStream(db)],
 	});
+	const auth = new AuthService({ db, logger });
+	if (config.bootstrapAdmin !== undefined) {
+		const { username, password } = config.bootstrapAdmin;
+		if ((await auth.bootstrapAdmin(username, password)) === "exists") {
+			logger.info("admin.bootstrap_ignored");
+		}
+	}
+	const limiters = createRateLimiters();
+
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
+		limiters.ip.prune();
+		limiters.signInAccount.prune();
 		logger.info({ removed }, "logs.purged");
 	};
 	purge();
 	const retention = setInterval(purge, RETENTION_INTERVAL_MS);
 	retention.unref();
 
-	const app = createApp({ logger, version: config.version, webDistDir: config.webDistDir });
+	const app = createApp({
+		logger,
+		version: config.version,
+		webDistDir: config.webDistDir,
+		auth,
+		limiters,
+		trustProxy: config.trustProxy,
+	});
 	const server = Bun.serve({ hostname: config.host, port: config.port, fetch: app.fetch });
 	logger.info({ port: server.port, version: config.version }, "server.started");
 
 	return {
 		url: server.url,
 		db,
+		auth,
 		logger,
 		async stop() {
 			clearInterval(retention);

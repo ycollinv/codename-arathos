@@ -29,3 +29,4 @@ records _why_ a choice was made and what it rules out.
 | [0011](0011-hosting-and-updates.md)             | Docker image on GHCR, exposed through Tailscale Funnel         | Accepted |
 | [0012](0012-public-repository.md)               | Public repository                                              | Accepted |
 | [0013](0013-server-and-web-conventions.md)      | Server and web app conventions                                 | Proposed |
+| [0014](0014-accounts-and-web-security.md)       | Accounts and web security details                              | Proposed |

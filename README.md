@@ -18,6 +18,19 @@ The server reads environment variables only. All are optional.
 | `APP_VERSION`  | `dev`           | Version shown by `/api/health`; set by the Docker image    |
 | `WEB_DIST_DIR` | `apps/web/dist` | Built web app to serve                                     |
 
+### First admin
+
+There is no public sign-up: accounts are created from invite links, which the admin makes
+under **Invites**. Create the first admin either way:
+
+- set `ADMIN_USERNAME` and `ADMIN_PASSWORD` and start the server, then remove them; or
+- run `bun run create-admin <username>`, which asks for the password (it is shown as you
+  type, so run it where no one is watching).
+
+Both do nothing once an admin exists.
+
+### Migrations
+
 Database migrations run automatically at start-up. If one fails, the server stops and the
 data is left untouched.
 

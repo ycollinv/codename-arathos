@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * Structured logs from the server and the web app (story E13.3).
@@ -27,3 +27,60 @@ export const logs = sqliteTable(
 );
 
 export type LogRow = typeof logs.$inferInsert;
+
+/** Accounts (stories E1, E2). Usernames are unique ignoring case, via `usernameKey`. */
+export const users = sqliteTable(
+	"users",
+	{
+		id: text("id").primaryKey(),
+		username: text("username").notNull(),
+		usernameKey: text("username_key").notNull(),
+		passwordHash: text("password_hash").notNull(),
+		isAdmin: integer("is_admin", { mode: "boolean" }).notNull().default(false),
+		locale: text("locale").notNull().default("en"),
+		createdAt: integer("created_at").notNull(),
+		lastSignInAt: integer("last_sign_in_at"),
+		disabledAt: integer("disabled_at"),
+	},
+	(table) => [uniqueIndex("users_username_key_idx").on(table.usernameKey)],
+);
+
+/** Single-use invite links (story E1.2). Only the token's SHA-256 hash is stored. */
+export const invites = sqliteTable(
+	"invites",
+	{
+		id: text("id").primaryKey(),
+		tokenHash: text("token_hash").notNull(),
+		createdBy: text("created_by")
+			.notNull()
+			.references(() => users.id),
+		createdAt: integer("created_at").notNull(),
+		expiresAt: integer("expires_at").notNull(),
+		usedBy: text("used_by").references(() => users.id),
+		usedAt: integer("used_at"),
+		revokedAt: integer("revoked_at"),
+	},
+	(table) => [uniqueIndex("invites_token_hash_idx").on(table.tokenHash)],
+);
+
+/**
+ * Server-side sign-in sessions (story E2.3). The primary key is the SHA-256 hash of the
+ * cookie's token, so a leaked database can't be used to sign in.
+ */
+export const authSessions = sqliteTable(
+	"auth_sessions",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		createdAt: integer("created_at").notNull(),
+		lastUsedAt: integer("last_used_at").notNull(),
+		expiresAt: integer("expires_at").notNull(),
+	},
+	(table) => [index("auth_sessions_user_id_idx").on(table.userId)],
+);
+
+export type User = typeof users.$inferSelect;
+export type Invite = typeof invites.$inferSelect;
+export type AuthSession = typeof authSessions.$inferSelect;

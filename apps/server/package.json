@@ -9,7 +9,8 @@
 		"db:generate": "drizzle-kit generate",
 		"typecheck": "tsc --noEmit",
 		"test": "bun test --coverage",
-		"build": "bun build src/index.ts --target bun --outdir dist"
+		"build": "bun build src/index.ts --target bun --outdir dist",
+		"create-admin": "bun src/cli/create-admin.ts"
 	},
 	"dependencies": {
 		"@arathos/shared": "workspace:*",
