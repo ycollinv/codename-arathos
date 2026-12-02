@@ -1,6 +1,6 @@
 # 0013. Server and web app conventions
 
-- Status: Proposed (accepted when the milestone 1.2 pull request merges)
+- Status: Accepted (2026-12-02, with the milestone 1.2 pull request); amended by [0014](0014-accounts-and-web-security.md)
 - Date: 2026-12-02
 - Stories: E11.3, E13.3, E13.4
 

@@ -1,4 +1,5 @@
 import {
+	ACCOUNT_HEADER,
 	CORRELATION_HEADER,
 	type CorrelationId,
 	type ErrorCode,
@@ -6,6 +7,7 @@ import {
 	newCorrelationId,
 } from "@arathos/shared";
 import type { z } from "zod";
+import { getTabAccount } from "./tab-account.ts";
 
 /** Server error codes plus the two failures only the browser can see. */
 export type ClientErrorCode = ErrorCode | "client.network" | "client.bad_response";
@@ -46,6 +48,9 @@ export async function apiRequest<T>(
 	const headers = new Headers(options.init?.headers);
 	headers.set(CORRELATION_HEADER, correlationId);
 	headers.set("accept", "application/json");
+	// Which of this browser's accounts the request acts as (ADR 0014).
+	const account = getTabAccount();
+	if (account !== undefined) headers.set(ACCOUNT_HEADER, account);
 
 	let response: Response;
 	try {

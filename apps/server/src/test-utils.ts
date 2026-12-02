@@ -1,7 +1,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { Hono } from "hono";
 import type { DestinationStream } from "pino";
+import { createRateLimiters, type RateLimiters } from "./auth/rate-limit.ts";
+import { AuthService } from "./auth/service.ts";
+import { type Db, openDatabase } from "./db/client.ts";
+import { runMigrations } from "./db/migrate.ts";
+import { createApp } from "./http/app.ts";
+import { type AppEnv, SESSION_COOKIE_PREFIX, sessionCookieName } from "./http/session.ts";
+import { createLogger } from "./logging/logger.ts";
+import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 
 export const MIGRATIONS_FOLDER = resolve(import.meta.dir, "../drizzle");
 
@@ -31,5 +40,105 @@ export function memoryStream(): DestinationStream & { lines: Record<string, unkn
 		write(line: string) {
 			lines.push(JSON.parse(line) as Record<string, unknown>);
 		},
+	};
+}
+
+export interface TestApp {
+	app: Hono<AppEnv>;
+	db: Db;
+	auth: AuthService;
+	limiters: RateLimiters;
+	/** Every log line, parsed. */
+	out: ReturnType<typeof memoryStream>;
+	/** The clock the app reads; move it forward to expire things. */
+	clock: { now: number };
+	cleanup(): void;
+}
+
+/** The whole app on a fresh migrated database, with a controllable clock. */
+export function createTestApp(
+	options: { webDistDir?: string; trustProxy?: boolean } = {},
+): TestApp {
+	const dir = tempDir();
+	const db = openDatabase(join(dir.path, "test.db"));
+	runMigrations(db, MIGRATIONS_FOLDER);
+	const out = memoryStream();
+	const logger = createLogger({ level: "info", destinations: [out, sqliteLogStream(db)] });
+	const clock = { now: Date.now() };
+	const now = () => clock.now;
+	const auth = new AuthService({ db, logger, now });
+	const limiters = createRateLimiters(now);
+	const app = createApp({
+		logger,
+		version: "1.2.3",
+		auth,
+		limiters,
+		trustProxy: options.trustProxy ?? true,
+		...(options.webDistDir === undefined ? {} : { webDistDir: options.webDistDir }),
+	});
+	return {
+		app,
+		db,
+		auth,
+		limiters,
+		out,
+		clock,
+		cleanup() {
+			db.$client.close();
+			dir.cleanup();
+		},
+	};
+}
+
+/** The `name=value` part of the (first) session cookie a response sets, or undefined. */
+export function sessionCookie(response: Response): string | undefined {
+	const header = response.headers
+		.getSetCookie()
+		.find((cookie) => cookie.startsWith(SESSION_COOKIE_PREFIX) && !cookie.includes("Max-Age=0"));
+	return header?.split(";")[0];
+}
+
+/** Creates the admin (once) and a signed-in cookie for it. */
+export async function adminCookie(t: TestApp, password = "admin-password"): Promise<string> {
+	await t.auth.bootstrapAdmin("admin", password);
+	return signIn(t, "admin", password);
+}
+
+/** Creates a regular user through an invite and returns its signed-in cookie. */
+export async function createUser(t: TestApp, username: string, password = "player-password") {
+	await t.auth.bootstrapAdmin("admin", "admin-password");
+	const admin = t.db.query.users.findFirst({ where: (u, { eq }) => eq(u.isAdmin, true) }).sync();
+	if (admin === undefined) throw new Error("no admin");
+	const { token } = t.auth.createInvite(admin.id);
+	const result = await t.auth.acceptInvite(token, username, password);
+	return { user: result.user, cookie: `${sessionCookieName(result.user.id)}=${result.token}` };
+}
+
+export async function signIn(t: TestApp, username: string, password: string): Promise<string> {
+	const response = await t.app.request("/api/auth/sign-in", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ username, password }),
+	});
+	const cookie = sessionCookie(response);
+	if (cookie === undefined) throw new Error(`sign-in failed with ${response.status}`);
+	return cookie;
+}
+
+/** A JSON request with optional cookie and extra headers. */
+export function jsonRequest(
+	method: string,
+	body?: unknown,
+	cookie?: string,
+	headers: Record<string, string> = {},
+): RequestInit {
+	return {
+		method,
+		headers: {
+			...(body === undefined ? {} : { "content-type": "application/json" }),
+			...(cookie === undefined ? {} : { cookie }),
+			...headers,
+		},
+		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	};
 }

@@ -4,7 +4,9 @@ import {
 	correlationIdOrNew,
 	correlationIdSchema,
 	errorResponseSchema,
+	invitePath,
 	newCorrelationId,
+	signUpRequestSchema,
 } from "./index.ts";
 
 describe("correlation IDs", () => {
@@ -64,5 +66,23 @@ describe("client log batches", () => {
 		],
 	])("reject %s", (_, batch) => {
 		expect(clientLogBatchSchema.safeParse(batch).success).toBe(false);
+	});
+});
+
+describe("accounts", () => {
+	test("invite paths escape the token", () => {
+		expect(invitePath("a/b c")).toBe("/invite/a%2Fb%20c");
+	});
+
+	test.each([
+		["mira", "ten-chars!", true],
+		["  Mira.D_2-x  ", "ten-chars!", true],
+		["ab", "ten-chars!", false],
+		["x".repeat(33), "ten-chars!", false],
+		["has space", "ten-chars!", false],
+		["mira", "nine-char", false],
+		["mira", "x".repeat(257), false],
+	])("sign-up accepts %p / %p: %p", (username, password, valid) => {
+		expect(signUpRequestSchema.safeParse({ username, password }).success).toBe(valid);
 	});
 });

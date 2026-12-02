@@ -4,6 +4,7 @@
  */
 
 export * from "./api.ts";
+export * from "./auth.ts";
 export * from "./correlation.ts";
 export * from "./errors.ts";
 export * from "./logs.ts";

@@ -10,14 +10,23 @@ import {
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { RateLimiters } from "../auth/rate-limit.ts";
+import type { AuthService } from "../auth/service.ts";
 import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
+import { authRoutes } from "./auth-routes.ts";
 import { AppError, ERROR_STATUS } from "./errors.ts";
+import { originCheck } from "./security.ts";
+import { type AppEnv, requireUser, sessionMiddleware } from "./session.ts";
 import { serveWebApp } from "./static.ts";
 
 export interface AppDeps {
 	logger: Logger;
 	version: string;
+	auth: AuthService;
+	limiters: RateLimiters;
+	/** Use X-Forwarded-For for client IPs (behind Tailscale Funnel). */
+	trustProxy: boolean;
 	/** Built web app to serve for non-API routes; omitted in tests and in development. */
 	webDistDir?: string;
 }
@@ -32,15 +41,20 @@ function sendError(c: Context, code: ErrorCode, status: ContentfulStatusCode = E
 	return c.json(errorBody(code), status);
 }
 
+/** Paths are logged with credentials (invite tokens) replaced. */
+export function loggablePath(path: string): string {
+	return path.replace(/^\/api\/invites\/[^/]+/, "/api/invites/:token");
+}
+
 function outcomeOf(status: number): "ok" | "client_error" | "server_error" {
 	if (status >= 500) return "server_error";
 	return status >= 400 ? "client_error" : "ok";
 }
 
-export function createApp(deps: AppDeps): Hono {
+export function createApp(deps: AppDeps): Hono<AppEnv> {
 	const { logger } = deps;
 	const clientLogger = logger.child({ source: "client" });
-	const app = new Hono();
+	const app = new Hono<AppEnv>();
 
 	// One correlation ID per request: the browser's, or a new one. It is echoed back,
 	// and every log line written while handling the request carries it.
@@ -54,7 +68,7 @@ export function createApp(deps: AppDeps): Hono {
 			logger.info(
 				{
 					method: c.req.method,
-					path: c.req.path,
+					path: loggablePath(c.req.path),
 					status,
 					durationMs: Math.round((performance.now() - started) * 10) / 10,
 					outcome: outcomeOf(status),
@@ -70,12 +84,16 @@ export function createApp(deps: AppDeps): Hono {
 		return sendError(c, "common.internal");
 	});
 
-	const api = new Hono();
+	const api = new Hono<AppEnv>();
+	api.use(sessionMiddleware(deps.auth));
+	api.use(originCheck);
 
 	api.get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: deps.version }));
 
+	// Browser logs need a session, so strangers can't fill the logs table (ADR 0013).
 	api.post(
 		"/logs",
+		requireUser,
 		bodyLimit({
 			maxSize: CLIENT_LOG_BODY_LIMIT,
 			onError: (c) => sendError(c, "common.payload_too_large"),
@@ -88,6 +106,8 @@ export function createApp(deps: AppDeps): Hono {
 			return c.body(null, 204);
 		},
 	);
+
+	api.route("/", authRoutes(deps));
 
 	api.notFound((c) => sendError(c, "common.not_found"));
 	app.route("/api", api);

@@ -11,6 +11,18 @@ export const ERROR_CODES = [
 	"common.not_found",
 	"common.validation_failed",
 	"common.payload_too_large",
+	"common.forbidden",
+	"common.cross_origin",
+	"common.rate_limited",
+	"auth.unauthenticated",
+	"auth.invalid_credentials",
+	"auth.username_taken",
+	"auth.wrong_password",
+	"invite.not_found",
+	"invite.expired",
+	"invite.used",
+	"invite.revoked",
+	"invite.not_pending",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

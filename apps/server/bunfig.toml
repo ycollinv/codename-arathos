@@ -1,2 +1,5 @@
 [test]
 coverageThreshold = { lines = 0.8, functions = 0.8 }
+# Shared code is covered by its own package's tests. The schema is declarations only:
+# Drizzle never calls its foreign-key callbacks at runtime.
+coveragePathIgnorePatterns = ["../../packages/**", "src/db/schema.ts"]

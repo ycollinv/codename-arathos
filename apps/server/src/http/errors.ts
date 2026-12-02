@@ -7,6 +7,18 @@ export const ERROR_STATUS = {
 	"common.not_found": 404,
 	"common.validation_failed": 400,
 	"common.payload_too_large": 413,
+	"common.forbidden": 403,
+	"common.cross_origin": 403,
+	"common.rate_limited": 429,
+	"auth.unauthenticated": 401,
+	"auth.invalid_credentials": 401,
+	"auth.username_taken": 409,
+	"auth.wrong_password": 400,
+	"invite.not_found": 404,
+	"invite.expired": 410,
+	"invite.used": 410,
+	"invite.revoked": 410,
+	"invite.not_pending": 409,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

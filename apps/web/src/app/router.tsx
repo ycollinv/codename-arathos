@@ -1,24 +1,110 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
 	createRoute,
 	createRouter,
 	type ErrorComponentProps,
 	Link,
+	notFound,
 	Outlet,
 	type RouterHistory,
+	redirect,
+	useRouter,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { Button, type Key, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
+import { ApiError } from "../lib/api.ts";
+import { accountsQuery, fetchMe, meQuery, signOut, switchToAccount } from "../lib/auth.ts";
 import type { ClientLogger } from "../lib/logger.ts";
+import { clearTabAccount, getTabAccount } from "../lib/tab-account.ts";
+import { AcceptInvite } from "../routes/AcceptInvite.tsx";
+import { Account } from "../routes/Account.tsx";
+import { AdminInvites } from "../routes/AdminInvites.tsx";
 import { Home } from "../routes/Home.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
+import { SignIn } from "../routes/SignIn.tsx";
 import { useLogger } from "./logger-context.tsx";
 
 export interface RouterContext {
 	queryClient: QueryClient;
 	logger: ClientLogger;
+}
+
+function Navigation() {
+	const { t } = useTranslation();
+	const logger = useLogger();
+	const queryClient = useQueryClient();
+	const router = useRouter();
+	// A tab with no account of its own (on sign-in, or after signing out) shows no one.
+	const hasAccount = getTabAccount() !== undefined;
+	// Re-checked when the tab regains focus, and after any "not signed in" or "no access"
+	// answer (see query-client.ts): the account may have been signed out in another tab.
+	const me = useQuery({ ...meQuery, enabled: hasAccount, refetchOnWindowFocus: "always" });
+	const accounts = useQuery({ ...accountsQuery, enabled: hasAccount });
+	const signedOut = me.error instanceof ApiError && me.error.code === "auth.unauthenticated";
+	const user = !hasAccount || signedOut ? null : me.data;
+
+	// When this tab's user changes, run the route guards again: an admin page becomes a 404
+	// for a player, and a signed-out tab goes to sign-in.
+	const identity =
+		user === undefined ? undefined : user === null ? "none" : `${user.id}:${user.isAdmin}`;
+	const previous = useRef(identity);
+	useEffect(() => {
+		if (identity === undefined) return;
+		if (previous.current !== undefined && previous.current !== identity) void router.invalidate();
+		previous.current = identity;
+	}, [identity, router]);
+
+	const signOutMutation = useMutation({
+		mutationFn: () => signOut(logger.action("auth.sign_out_pressed")),
+		onSettled: () => {
+			clearTabAccount();
+			queryClient.clear();
+			router.history.push("/sign-in");
+		},
+	});
+
+	if (user === undefined || user === null) return null;
+	const others = (accounts.data?.accounts ?? []).filter((account) => account.id !== user.id);
+
+	const onAction = (key: Key) => {
+		const action = String(key);
+		if (action === "sign-out") return signOutMutation.mutate();
+		if (action === "add") {
+			logger.action("auth.add_account_pressed");
+			return router.history.push("/sign-in");
+		}
+		const target = others.find((account) => `switch:${account.id}` === action);
+		if (target !== undefined) {
+			logger.action("auth.account_switched");
+			switchToAccount(queryClient, target);
+			void router.invalidate();
+		}
+	};
+
+	return (
+		<nav aria-label={t("nav.label")}>
+			<Link to="/">{t("nav.home")}</Link> <Link to="/account">{t("nav.account")}</Link>{" "}
+			{user.isAdmin && <Link to="/admin/invites">{t("nav.invites")}</Link>}{" "}
+			<MenuTrigger>
+				<Button>{t("nav.accountMenu", { username: user.username })}</Button>
+				<Popover>
+					<Menu onAction={onAction}>
+						{others.map((account) => (
+							<MenuItem key={account.id} id={`switch:${account.id}`}>
+								{t("nav.switchTo", { username: account.username })}
+							</MenuItem>
+						))}
+						<MenuItem id="add">{t("nav.addAccount")}</MenuItem>
+						<MenuItem id="sign-out">{t("nav.signOut")}</MenuItem>
+					</Menu>
+				</Popover>
+			</MenuTrigger>
+		</nav>
+	);
 }
 
 function RootLayout() {
@@ -28,6 +114,7 @@ function RootLayout() {
 			<a href="#main">{t("app.skipToContent")}</a>
 			<header>
 				<Link to="/">{t("app.name")}</Link>
+				<Navigation />
 			</header>
 			<main id="main">
 				<Outlet />
@@ -48,9 +135,51 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 	errorComponent: RouteError,
 });
 
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
+/** Everything under this layout needs a signed-in user; others go to sign-in and back. */
+const signedInRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	id: "signed-in",
+	beforeLoad: async ({ context, location }) => {
+		const me = await fetchMe(context.queryClient);
+		if (me === null) throw redirect({ to: "/sign-in", search: { redirect: location.href } });
+		return { me };
+	},
+});
 
-const routeTree = rootRoute.addChildren([indexRoute]);
+const homeRoute = createRoute({ getParentRoute: () => signedInRoute, path: "/", component: Home });
+const accountRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/account",
+	component: Account,
+});
+const adminInvitesRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/admin/invites",
+	// Admin pages don't exist for anyone else.
+	beforeLoad: ({ context }) => {
+		if (!context.me.isAdmin) throw notFound();
+	},
+	component: AdminInvites,
+});
+
+const signInRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/sign-in",
+	validateSearch: z.object({ redirect: z.string().optional() }),
+	component: SignIn,
+});
+
+const inviteRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/invite/$token",
+	component: AcceptInvite,
+});
+
+const routeTree = rootRoute.addChildren([
+	signedInRoute.addChildren([homeRoute, accountRoute, adminInvitesRoute]),
+	signInRoute,
+	inviteRoute,
+]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
 	const router = createRouter({
@@ -58,9 +187,12 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
 		context,
 		...(history === undefined ? {} : { history }),
 	});
-	// Navigation is logged by path only; paths hold ids, never titles.
+	// Navigation is logged by path only; paths hold ids, never titles. Invite tokens are
+	// credentials, so they are left out.
 	router.subscribe("onResolved", (event) => {
-		context.logger.log("info", "nav.resolved", { to: event.toLocation.pathname });
+		const path = event.toLocation.pathname;
+		const to = path.startsWith("/invite/") ? "/invite/:token" : path;
+		context.logger.log("info", "nav.resolved", { to });
 	});
 	return router;
 }
