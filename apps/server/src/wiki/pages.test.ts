@@ -46,7 +46,7 @@ describe("creating pages (E5.1)", () => {
 		expect((await view(w, "playerA", w.campaigns.a, playerPage)).body.hidden).toBeNull();
 	});
 
-	test("titles are unique per campaign, ignoring case, hidden pages included", async () => {
+	test("titles are unique per campaign among pages you can read, ignoring case", async () => {
 		await w.createPage("dmA", w.campaigns.a, "Tavern");
 		const clash = await w.api("playerA").send("POST", `/campaigns/${w.campaigns.a}/pages`, {
 			title: "TAVERN",
@@ -54,6 +54,39 @@ describe("creating pages (E5.1)", () => {
 		expect(clash.status).toBe(409);
 		expect(await clash.json()).toMatchObject({ error: { code: "page.title_taken" } });
 		await w.createPage("dmB", w.campaigns.b, "Tavern");
+	});
+
+	test("a hidden page never blocks a title for someone who can't see it (ADR 0023)", async () => {
+		t.campaigns.updateSettings(w.campaigns.a, w.id("dmA"), { newPageVisibility: "hidden" });
+		const secret = await w.createPage("dmA", w.campaigns.a, "Waterdeep");
+		t.clock.now += 1000;
+		const own = await w.createPage("playerA", w.campaigns.a, "waterdeep");
+		expect(own).not.toBe(secret);
+		// The DM sees both and can't add a third.
+		const titles = await (await w.api("dmA").get(`/campaigns/${w.campaigns.a}/pages`)).json();
+		expect((titles as { pages: { title: string }[] }).pages.map((p) => p.title).sort()).toEqual([
+			"Waterdeep",
+			"waterdeep",
+		]);
+		const third = await w.api("dmA").send("POST", `/campaigns/${w.campaigns.a}/pages`, {
+			title: "WATERDEEP",
+		});
+		expect(third.status).toBe(409);
+		// The player's links lead to their own page; the DM's saved link keeps the hidden one.
+		const journal = await w.createPage("playerA", w.campaigns.a, "Journal");
+		t.pages.addSection(w.campaigns.a, journal, w.id("dmA"), {
+			title: "",
+			markdown: "[[Waterdeep]]",
+			visibility: "revealed",
+		});
+		const forPlayer = (await (
+			await w.api("playerA").get(`/campaigns/${w.campaigns.a}/pages/${journal}`)
+		).json()) as PageView;
+		expect(forPlayer.sections[1]?.links["waterdeep"]?.pageId).toBe(own);
+		const forDm = (await (
+			await w.api("dmA").get(`/campaigns/${w.campaigns.a}/pages/${journal}`)
+		).json()) as PageView;
+		expect(forDm.sections[1]?.links["waterdeep"]?.pageId).toBe(secret);
 	});
 
 	test("titles must be 1 to 120 characters; non-members get 404", async () => {
@@ -212,10 +245,19 @@ describe("home campaigns and several campaigns (E5.12, E5.13, E6.7)", () => {
 		};
 		expect(choices.campaigns.map((c) => c.name)).toEqual(["Brightwater", "Cinderhold"]);
 
+		// dmA can't read Brightwater's pages, so its "SHARED MAP" doesn't block them.
 		await w.createPage("dmB", w.campaigns.b, "SHARED MAP");
+		expect(
+			(await w.api("dmA").send("POST", `${base}/campaigns`, { campaignId: w.campaigns.b })).status,
+		).toBe(204);
+		// dmB owns a page in Brightwater and reads Ashfall's: adding it there clashes.
+		const own = await w.createPage("dmB", w.campaigns.b, "Lore");
+		await w.createPage("dmA", w.campaigns.a, "LORE");
 		const clash = await w
-			.api("dmA")
-			.send("POST", `${base}/campaigns`, { campaignId: w.campaigns.b });
+			.api("dmB")
+			.send("POST", `/campaigns/${w.campaigns.b}/pages/${own}/campaigns`, {
+				campaignId: w.campaigns.a,
+			});
 		expect(clash.status).toBe(409);
 
 		expect(
@@ -227,12 +269,17 @@ describe("home campaigns and several campaigns (E5.12, E5.13, E6.7)", () => {
 		expect(await again.json()).toMatchObject({ error: { code: "page.already_in_campaign" } });
 		const outsider = await view(w, "outsider", w.campaigns.c, id);
 		expect(outsider.body.sections.map((s) => s.title)).toEqual([""]);
-		expect(outsider.body.campaigns.map((c) => c.name)).toEqual(["Ashfall", "Cinderhold"]);
+		expect(outsider.body.campaigns.map((c) => c.name)).toEqual([
+			"Ashfall",
+			"Brightwater",
+			"Cinderhold",
+		]);
 		// A DM of the page's other campaign is not a DM of the home campaign.
 		expect(outsider.body.rights.manage).toBe(false);
 		expect(outsider.body.rights.addToCampaign).toBe(true);
-		// Opened through a campaign the page isn't in: 404.
-		expect((await view(w, "playerB", w.campaigns.b, id)).status).toBe(404);
+		// Brightwater's players see the revealed content only.
+		const fromB = await view(w, "playerB", w.campaigns.b, id);
+		expect(fromB.body.sections.map((s) => s.title)).toEqual([""]);
 	});
 
 	test("players can't add a page they don't own to another campaign", async () => {

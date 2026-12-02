@@ -1,6 +1,7 @@
 # 0020. Pages, titles, addresses and projection
 
-- Status: Accepted (Yannik chose titles, addresses and the detach rule on 2026-12-02)
+- Status: Accepted (Yannik chose titles, addresses and the detach rule on 2026-12-02);
+  the title rule is amended by ADR 0023
 - Date: 2026-12-02
 - Stories: E5.1, E5.12, E5.13, E6, E1.8
 

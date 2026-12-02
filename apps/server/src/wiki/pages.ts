@@ -179,8 +179,9 @@ export class PageService {
 	}
 
 	/**
-	 * Where a section's links lead for this viewer: saved links first, then titles in the
-	 * current campaign. Only pages the viewer can read are included (E5.8).
+	 * Where a section's links lead for this viewer: the saved page when they can read it,
+	 * else a page of that title in the current campaign they can read. Pages they can't
+	 * read never appear (E5.8, ADR 0023).
 	 */
 	private linkTargets(section: Section, campaignId: string, viewer: ViewerAccess): LinkTargets {
 		const wanted = extractWikiLinks(section.markdown).map((link) => titleKeyOf(link.title));
@@ -193,23 +194,25 @@ export class PageService {
 				.all()
 				.map((row) => [row.targetKey, row.toPageId]),
 		);
-		const byTitle = this.pagesByTitle(
-			campaignId,
-			wanted.filter((key) => !saved.has(key)),
+		const savedFacts = new Map(
+			this.loadPages([...saved.values()]).map((l) => [l.page.id, l.facts]),
 		);
+		const byTitle = this.readablePagesByTitle(campaignId, wanted, viewer);
 		const targets: LinkTargets = {};
-		const candidates = new Map<string, string>();
 		for (const key of wanted) {
-			const pageId = saved.get(key) ?? byTitle.get(key);
-			if (pageId !== undefined) candidates.set(key, pageId);
-		}
-		const loaded = new Map(
-			this.loadPages([...candidates.values()]).map((l) => [l.page.id, l.facts]),
-		);
-		for (const [key, pageId] of candidates) {
-			const facts = loaded.get(pageId);
-			if (facts === undefined || !canReadPage(viewer, facts)) continue;
-			targets[key] = { pageId, campaignId: openThrough(facts, campaignId, viewer) };
+			const savedId = saved.get(key);
+			const savedPage = savedId === undefined ? undefined : savedFacts.get(savedId);
+			if (savedId !== undefined && savedPage !== undefined && canReadPage(viewer, savedPage)) {
+				targets[key] = { pageId: savedId, campaignId: openThrough(savedPage, campaignId, viewer) };
+				continue;
+			}
+			const found = byTitle.get(key);
+			if (found !== undefined) {
+				targets[key] = {
+					pageId: found.pageId,
+					campaignId: openThrough(found.facts, campaignId, viewer),
+				};
+			}
 		}
 		return targets;
 	}
@@ -243,25 +246,45 @@ export class PageService {
 		return [...result.values()].sort((a, b) => byTitle.compare(a.title, b.title));
 	}
 
-	/** Page ids by title key among the pages of a campaign. */
-	private pagesByTitle(campaignId: string, keys: readonly string[]): Map<string, string> {
-		if (keys.length === 0) return new Map();
-		return new Map(
-			this.db
-				.select({ id: pages.id, key: pages.titleKey })
-				.from(pages)
-				.innerJoin(pageCampaigns, eq(pageCampaigns.pageId, pages.id))
-				.where(and(eq(pageCampaigns.campaignId, campaignId), inArray(pages.titleKey, [...keys])))
-				.all()
-				.map((row) => [row.key, row.id]),
-		);
+	/**
+	 * Pages of a campaign by title key that the viewer can read. Titles are unique only
+	 * among pages a person can read, so each key has at most one (ADR 0023).
+	 */
+	private readablePagesByTitle(
+		campaignId: string,
+		keys: readonly string[],
+		viewer: ViewerAccess,
+	): Map<string, { pageId: string; facts: PageFacts }> {
+		const result = new Map<string, { pageId: string; facts: PageFacts }>();
+		if (keys.length === 0) return result;
+		const ids = this.db
+			.select({ id: pages.id })
+			.from(pages)
+			.innerJoin(pageCampaigns, eq(pageCampaigns.pageId, pages.id))
+			.where(and(eq(pageCampaigns.campaignId, campaignId), inArray(pages.titleKey, [...keys])))
+			.all()
+			.map((row) => row.id);
+		// Someone who reads two pages of one title gets the older one.
+		const loaded = this.loadPages(ids).sort((a, b) => a.page.createdAt - b.page.createdAt);
+		for (const { page, facts } of loaded) {
+			if (canReadPage(viewer, facts) && !result.has(page.titleKey)) {
+				result.set(page.titleKey, { pageId: page.id, facts });
+			}
+		}
+		return result;
 	}
 
 	/**
 	 * Saves where a section's links lead. Links already saved keep their page, so a renamed
-	 * page stays linked; new ones are looked up by title in the current campaign.
+	 * page stays linked; new ones are looked up by title in the current campaign, among
+	 * pages the writer can read.
 	 */
-	private storeLinks(sectionId: string, markdown: string, campaignId: string): void {
+	private storeLinks(
+		sectionId: string,
+		markdown: string,
+		campaignId: string,
+		viewer: ViewerAccess,
+	): void {
 		const wanted = new Set(extractWikiLinks(markdown).map((link) => titleKeyOf(link.title)));
 		const saved = this.db.select().from(links).where(eq(links.fromSectionId, sectionId)).all();
 		for (const row of saved) {
@@ -273,12 +296,14 @@ export class PageService {
 			}
 		}
 		const known = new Set(saved.map((row) => row.targetKey));
-		const found = this.pagesByTitle(
+		// Only pages the writer can read: a hidden page can't be linked by someone who can't see it.
+		const found = this.readablePagesByTitle(
 			campaignId,
 			[...wanted].filter((key) => !known.has(key)),
+			viewer,
 		);
-		for (const [targetKey, toPageId] of found) {
-			this.db.insert(links).values({ fromSectionId: sectionId, targetKey, toPageId }).run();
+		for (const [targetKey, { pageId }] of found) {
+			this.db.insert(links).values({ fromSectionId: sectionId, targetKey, toPageId: pageId }).run();
 		}
 	}
 
@@ -313,6 +338,7 @@ export class PageService {
 	create(campaignId: string, userId: string, title: string): PageSummary {
 		const role = this.campaigns.roleOf(campaignId, userId);
 		if (role === undefined) throw new AppError("common.not_found");
+		const viewer = this.viewer(userId);
 		const state =
 			role === "dm" ? this.campaigns.requireDm(campaignId, userId).newPageVisibility : "revealed";
 		const now = this.now();
@@ -327,7 +353,7 @@ export class PageService {
 			updatedAt: now,
 		} as const;
 		this.db.transaction((tx) => {
-			this.assertTitleFree(campaignId, page.titleKey, tx);
+			this.assertTitleFree(campaignId, page.titleKey, viewer);
 			tx.insert(pages).values(page).run();
 			tx.insert(pageCampaigns)
 				.values({ pageId: page.id, campaignId, addedBy: userId, createdAt: now })
@@ -389,7 +415,7 @@ export class PageService {
 				updatedAt: now,
 			})
 			.run();
-		this.storeLinks(id, content.markdown, campaignId);
+		this.storeLinks(id, content.markdown, campaignId, viewer);
 		this.logger.info({ campaignId, pageId, sectionId: id }, "wiki.section_added");
 		this.changed(page.id, new Set(), { sectionId: id });
 		return id;
@@ -420,7 +446,7 @@ export class PageService {
 			})
 			.where(eq(sections.id, sectionId))
 			.run();
-		this.storeLinks(sectionId, content.markdown, campaignId);
+		this.storeLinks(sectionId, content.markdown, campaignId, viewer);
 		this.logger.info({ campaignId, pageId: target.pageId, sectionId }, "wiki.section_saved");
 		this.changed(target.pageId, before, { sectionId });
 	}
@@ -605,7 +631,7 @@ export class PageService {
 		if (exists === undefined) throw new AppError("common.not_found");
 		const before = this.readersOf(page.id);
 		this.db.transaction((tx) => {
-			this.assertTitleFree(targetCampaignId, page.titleKey, tx);
+			this.assertTitleFree(targetCampaignId, page.titleKey, viewer);
 			tx.insert(pageCampaigns)
 				.values({ pageId, campaignId: targetCampaignId, addedBy: userId, createdAt: this.now() })
 				.run();
@@ -752,14 +778,13 @@ export class PageService {
 		);
 	}
 
-	private assertTitleFree(campaignId: string, key: string, db: Pick<Db, "select"> = this.db) {
-		const clash = db
-			.select({ id: pages.id })
-			.from(pages)
-			.innerJoin(pageCampaigns, eq(pageCampaigns.pageId, pages.id))
-			.where(and(eq(pageCampaigns.campaignId, campaignId), eq(pages.titleKey, key)))
-			.get();
-		if (clash !== undefined) throw new AppError("page.title_taken");
+	/**
+	 * A title is taken only by a page the person can read in that campaign: a hidden page
+	 * never blocks a title, so a refusal never reveals it (ADR 0023).
+	 */
+	private assertTitleFree(campaignId: string, key: string, viewer: ViewerAccess) {
+		if (this.readablePagesByTitle(campaignId, [key], viewer).has(key))
+			throw new AppError("page.title_taken");
 	}
 
 	private campaignNames(ids: readonly string[]): Map<string, string> {

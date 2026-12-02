@@ -38,3 +38,4 @@ records _why_ a choice was made and what it rules out.
 | [0020](0020-pages-and-projection.md)            | Pages, titles, addresses and projection                        | Accepted |
 | [0021](0021-markdown-editing-and-links.md)      | Markdown editing, links and missing pages                      | Accepted |
 | [0022](0022-interim-dark-theme.md)              | Interim dark theme and design tokens                           | Accepted |
+| [0023](0023-hidden-pages-never-block-titles.md) | Hidden pages never block titles or links                       | Accepted |
