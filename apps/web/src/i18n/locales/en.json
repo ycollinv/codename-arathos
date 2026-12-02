@@ -322,7 +322,14 @@
 		"save": "Save",
 		"backlinks": "Linked from",
 		"noBacklinks": "No pages link here yet.",
-		"notCreated": "(not created yet)"
+		"notCreated": "(not created yet)",
+		"beingEdited": "Being edited by {{username}}",
+		"draftResumed": "Resumed your unsaved draft.",
+		"discardDraft": "Discard draft",
+		"forceUnlockFor": "Release the lock on {{name}}",
+		"forceUnlockTitle": "Release {{username}}'s lock?",
+		"forceUnlockBody": "{{username}} stops editing at once. Their unsaved text is kept as their private draft.",
+		"forceUnlock": "Release lock"
 	},
 	"newPage": {
 		"title": "Create “{{title}}”?",

@@ -1,24 +1,32 @@
 import {
+	type Draft,
 	type HiddenInfo,
 	type LinkTargets,
+	lockResultSchema,
 	type PageView,
 	SECTION_TITLE_MAX,
 	type SectionView,
 	titleKeyOf,
+	WIKI_DRAFT,
+	WIKI_FORCE_UNLOCK,
+	WIKI_LOCK,
+	WIKI_UNLOCK,
 } from "@arathos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link as RouterLink, useParams, useRouter } from "@tanstack/react-router";
-import { type ComponentProps, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
+import { useRealtime } from "../app/realtime-context.tsx";
 import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
 import { MarkdownEditor } from "../components/MarkdownEditor.tsx";
 import { TextInput } from "../components/TextInput.tsx";
 import { ApiError } from "../lib/api.ts";
+import { meQuery } from "../lib/auth.ts";
 import { campaignsQuery } from "../lib/campaigns.ts";
 import { renderMarkdown, sectionAnchor } from "../lib/markdown.tsx";
 import {
@@ -36,6 +44,7 @@ import {
 	unshare,
 	updateSection,
 } from "../lib/pages.ts";
+import { CommandError } from "../lib/realtime.ts";
 import { NotFound } from "./NotFound.tsx";
 
 /**
@@ -162,19 +171,32 @@ interface EditorProps {
 	error: unknown;
 	onSave: (content: { title: string; markdown: string; hidden: boolean }) => void;
 	onCancel: () => void;
+	/** Every change, for autosaving a draft (E5.7). */
+	onChange?: (content: { title: string; markdown: string }) => void;
+	/** Shown above the editor, such as "resumed your draft". */
+	notice?: ReactNode;
 }
 
 /** The section editor with its rendered preview beside it (E5.5, ADR 0021). */
 function SectionEditor(props: EditorProps) {
 	const { t } = useTranslation();
-	const [title, setTitle] = useState(props.initialTitle);
-	const [markdown, setMarkdown] = useState(props.initialMarkdown);
+	const [title, setTitleState] = useState(props.initialTitle);
+	const [markdown, setMarkdownState] = useState(props.initialMarkdown);
+	const setTitle = (value: string) => {
+		setTitleState(value);
+		props.onChange?.({ title: value, markdown });
+	};
+	const setMarkdown = (value: string) => {
+		setMarkdownState(value);
+		props.onChange?.({ title, markdown: value });
+	};
 	const [hidden, setHidden] = useState(false);
 	const links = usePreviewLinks(props.campaignId, props.page);
 	const pages = useQuery(pagesQuery(props.campaignId));
 	return (
 		<section aria-label={props.heading} className="card">
 			<h3>{props.heading}</h3>
+			{props.notice}
 			{props.showTitle && (
 				<TextInput
 					label={t("page.sectionTitle")}
@@ -296,7 +318,16 @@ function Section({
 	const { t } = useTranslation();
 	const logger = useLogger();
 	const queryClient = useQueryClient();
-	const [editing, setEditing] = useState(false);
+	const realtime = useRealtime();
+	const me = useQuery(meQuery);
+	// Editing holds the section's lock; `draft` is what the editor resumed (E5.6, E5.7).
+	const [editing, setEditing] = useState<{ draft: Draft | null; key: number } | null>(null);
+	const [notice, setNotice] = useState<unknown>(null);
+	const sawMyLock = useRef(false);
+	const autosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const ref = { campaignId, sectionId: section.id };
+	const lockedByOther =
+		section.lockedBy !== null && section.lockedBy.userId !== me.data?.id ? section.lockedBy : null;
 	const header = section.kind === "header";
 	const title = header
 		? t("page.introduction")
@@ -313,10 +344,51 @@ function Section({
 				logger.action("wiki.section_saved", { sectionId: section.id }),
 			),
 		onSuccess: () => {
-			setEditing(false);
+			clearTimeout(autosave.current);
+			setEditing(null);
 			void refresh();
 		},
 	});
+	const startEditing = async () => {
+		setNotice(null);
+		try {
+			const result = lockResultSchema.parse(await realtime.command(WIKI_LOCK, ref));
+			sawMyLock.current = false;
+			setEditing({ draft: result.draft, key: Date.now() });
+		} catch (error) {
+			setNotice(error);
+		}
+	};
+	const stopEditing = (discard: boolean) => {
+		clearTimeout(autosave.current);
+		void realtime.command(WIKI_UNLOCK, { ...ref, discard }).catch(() => undefined);
+		setEditing(null);
+	};
+	const discardDraft = async () => {
+		await realtime.command(WIKI_UNLOCK, { ...ref, discard: true }).catch(() => undefined);
+		await startEditing();
+	};
+	const saveDraft = (content: { title: string; markdown: string }) => {
+		clearTimeout(autosave.current);
+		autosave.current = setTimeout(() => {
+			void realtime.command(WIKI_DRAFT, { ...ref, ...content }).catch(() => undefined);
+		}, 1000);
+	};
+	const forceUnlock = useMutation({
+		mutationFn: () => realtime.command(WIKI_FORCE_UNLOCK, ref),
+		onSettled: () => void refresh(),
+	});
+	// The lock can end while editing (a DM released it): the text is kept as a draft.
+	useEffect(() => {
+		if (editing === null) return;
+		if (section.lockedBy?.userId === me.data?.id) sawMyLock.current = true;
+		else if (sawMyLock.current) {
+			clearTimeout(autosave.current);
+			setEditing(null);
+			setNotice(new CommandError("section.not_locked"));
+		}
+	}, [editing, section.lockedBy, me.data?.id]);
+	useEffect(() => () => clearTimeout(autosave.current), []);
 	const move = useMutation({
 		mutationFn: (direction: "up" | "down") =>
 			moveSection(
@@ -328,20 +400,30 @@ function Section({
 		onSettled: () => void refresh(),
 	});
 
-	if (editing) {
+	if (editing !== null) {
 		return (
 			<SectionEditor
+				key={editing.key}
 				campaignId={campaignId}
 				page={page}
 				heading={t("page.editing", { name: title })}
-				initialTitle={section.title}
-				initialMarkdown={section.markdown}
+				initialTitle={editing.draft?.title ?? section.title}
+				initialMarkdown={editing.draft?.markdown ?? section.markdown}
 				showTitle={!header}
 				showHidden={false}
 				isPending={save.isPending}
 				error={save.error}
 				onSave={({ title: newTitle, markdown }) => save.mutate({ title: newTitle, markdown })}
-				onCancel={() => setEditing(false)}
+				onCancel={() => stopEditing(true)}
+				onChange={saveDraft}
+				notice={
+					editing.draft !== null && (
+						<p className="muted">
+							{t("page.draftResumed")}{" "}
+							<Button onPress={() => void discardDraft()}>{t("page.discardDraft")}</Button>
+						</p>
+					)
+				}
 			/>
 		);
 	}
@@ -353,9 +435,28 @@ function Section({
 		>
 			{!header && <h2>{title}</h2>}
 			<HiddenMark hidden={section.hidden} />
+			{lockedByOther !== null && (
+				<p className="muted">
+					<span className="badge">
+						{t("page.beingEdited", { username: lockedByOther.username })}
+					</span>
+				</p>
+			)}
+			{notice !== null && <ErrorMessage error={notice} />}
 			<div className="toolbar">
-				{section.rights.edit && (
-					<Button onPress={() => setEditing(true)}>{t("page.edit", { name: title })}</Button>
+				{section.rights.edit && lockedByOther === null && (
+					<Button onPress={() => void startEditing()}>{t("page.edit", { name: title })}</Button>
+				)}
+				{section.rights.forceUnlock && (
+					<ConfirmButton
+						title={t("page.forceUnlockTitle", { username: lockedByOther?.username ?? "" })}
+						body={t("page.forceUnlockBody", { username: lockedByOther?.username ?? "" })}
+						confirmLabel={t("page.forceUnlock")}
+						onConfirm={() => forceUnlock.mutate()}
+						isPending={forceUnlock.isPending}
+					>
+						{t("page.forceUnlockFor", { name: title })}
+					</ConfirmButton>
 				)}
 				{section.rights.reorder && !isFirst && (
 					<Button onPress={() => move.mutate("up")} isPending={move.isPending}>

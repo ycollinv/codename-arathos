@@ -13,6 +13,7 @@ type Loose = Record<string, unknown>;
 const sectionDefaults = (o: Loose) => ({
 	version: 1,
 	links: {},
+	lockedBy: null,
 	hidden: null,
 	title: "",
 	markdown: "",
@@ -23,6 +24,7 @@ const sectionDefaults = (o: Loose) => ({
 		moveHome: false,
 		edit: false,
 		reorder: false,
+		forceUnlock: false,
 		...(o["rights"] as Loose),
 	},
 });

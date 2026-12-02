@@ -136,10 +136,6 @@ export class SectionLocks {
 		}
 	}
 
-	holder(sectionId: string): string | undefined {
-		return this.locks.get(sectionId)?.userId;
-	}
-
 	private drop(sectionId: string, lock: Lock): void {
 		if (lock.release !== undefined) this.clearTimer(lock.release);
 		this.locks.delete(sectionId);

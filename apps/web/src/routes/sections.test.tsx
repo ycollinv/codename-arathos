@@ -4,11 +4,12 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { apiError, fakeApi, json, noContent, player, signedInAs } from "../test/fake-api.ts";
+import { liveSocket } from "../test/fake-socket.ts";
 import { renderApp } from "../test/render-app.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const rights = { manage: false, moveHome: false, edit: false, reorder: false };
+const rights = { manage: false, moveHome: false, edit: false, reorder: false, forceUnlock: false };
 const section = (o: Partial<PageView["sections"][number]>): PageView["sections"][number] => ({
 	id: "s1",
 	kind: "section",
@@ -17,6 +18,7 @@ const section = (o: Partial<PageView["sections"][number]>): PageView["sections"]
 	version: 1,
 	hidden: null,
 	links: {},
+	lockedBy: null,
 	...o,
 	rights: { ...rights, ...o.rights },
 });
@@ -123,8 +125,9 @@ describe("sections (E5.4, E5.5)", () => {
 			},
 		});
 		renderApp("/campaigns/c1/pages/p1");
+		const socket = await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
 		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
-		const editor = screen.getByRole("region", { name: "Editing Notes" });
+		const editor = await screen.findByRole("region", { name: "Editing Notes" });
 		await typeMarkdown(editor, "new");
 		await userEvent.click(within(editor).getByRole("button", { name: "Save" }));
 		expect((await within(editor).findByRole("alert")).textContent).toContain(
@@ -137,7 +140,15 @@ describe("sections (E5.4, E5.5)", () => {
 			{ title: "Notes", markdown: "new", version: 4 },
 		]);
 		await userEvent.click(screen.getByRole("button", { name: "Edit Notes" }));
-		await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+		// Cancelling releases the lock and drops the draft.
+		await waitFor(() =>
+			expect(
+				socket
+					.sentOfKind("command")
+					.map((c) => [c["type"], (c["payload"] as { discard?: boolean }).discard]),
+			).toContainEqual(["wiki.unlock", true]),
+		);
 		expect(screen.queryByRole("region", { name: "Editing Notes" })).toBeNull();
 	});
 
@@ -162,8 +173,9 @@ describe("sections (E5.4, E5.5)", () => {
 		await waitFor(() =>
 			expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ direction: "up" }),
 		);
+		await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
 		await userEvent.click(screen.getByRole("button", { name: "Edit Introduction" }));
-		const editor = screen.getByRole("region", { name: "Editing Introduction" });
+		const editor = await screen.findByRole("region", { name: "Editing Introduction" });
 		expect(within(editor).queryByLabelText("Section title")).toBeNull();
 	});
 });
@@ -190,5 +202,107 @@ describe("creating a page from a link (E5.8)", () => {
 		renderApp("/campaigns/c1/new-page?title=Vault");
 		await userEvent.click(await screen.findByRole("button", { name: "Create page" }));
 		expect((await screen.findByRole("alert")).textContent).toContain("already has that title");
+	});
+});
+
+describe("locks and drafts (E5.6, E5.7)", () => {
+	const notes = (o: Partial<PageView["sections"][number]> = {}) =>
+		section({ title: "Notes", markdown: "saved text", rights: { ...rights, edit: true }, ...o });
+
+	test("someone else's lock: 'being edited', no Edit button; a DM may release it after confirming", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page([
+						notes({
+							lockedBy: { userId: "u-other", username: "rook" },
+							rights: { ...rights, edit: true, forceUnlock: true },
+						}),
+					]),
+				),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		expect(await screen.findByText("Being edited by rook")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Edit Notes" })).toBeNull();
+		const socket = await act(() => liveSocket(player.id));
+		await userEvent.click(screen.getByRole("button", { name: "Release the lock on Notes" }));
+		const dialog = await screen.findByRole("alertdialog");
+		expect(dialog.textContent).toContain("kept as their private draft");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Release lock" }));
+		await waitFor(() =>
+			expect(socket.sentOfKind("command").map((c) => c["type"])).toContain("wiki.force_unlock"),
+		);
+	});
+
+	test("a refused lock is explained", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () => json(page([notes()])),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		await act(() => liveSocket(player.id, { "wiki.lock": "section.locked" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		expect((await screen.findByRole("alert")).textContent).toContain("Someone else is editing");
+	});
+
+	test("a resumed draft seeds the editor and can be discarded; typing autosaves a draft", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () => json(page([notes()])),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		const socket = await act(() =>
+			liveSocket(player.id, {
+				"wiki.lock": { draft: { title: "Notes", markdown: "my draft", baseVersion: 1 } },
+			}),
+		);
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		const editor = await screen.findByRole("region", { name: "Editing Notes" });
+		expect(within(editor).getByText("Resumed your unsaved draft.")).toBeTruthy();
+		await waitFor(() => expect(editor.querySelector(".cm-content")?.textContent).toBe("my draft"));
+
+		await typeMarkdown(editor, "my draft, longer");
+		await waitFor(
+			() => {
+				const draft = socket.sentOfKind("command").find((c) => c["type"] === "wiki.draft");
+				expect(draft?.["payload"]).toMatchObject({ sectionId: "s1", markdown: "my draft, longer" });
+			},
+			{ timeout: 3000 },
+		);
+
+		socket.respond = (message) =>
+			message["kind"] === "command"
+				? {
+						v: 1,
+						kind: "ack",
+						id: String(message["id"]),
+						ok: true,
+						result: message["type"] === "wiki.lock" ? { draft: null } : {},
+					}
+				: undefined;
+		await userEvent.click(within(editor).getByRole("button", { name: "Discard draft" }));
+		const fresh = await screen.findByRole("region", { name: "Editing Notes" });
+		await waitFor(() => expect(fresh.querySelector(".cm-content")?.textContent).toBe("saved text"));
+		expect(within(fresh).queryByText("Resumed your unsaved draft.")).toBeNull();
+	});
+
+	test("losing the lock while editing closes the editor and says the text is kept", async () => {
+		let lockedBy: PageView["sections"][number]["lockedBy"] = null;
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () => json(page([notes({ lockedBy })])),
+		});
+		const { queryClient } = renderApp("/campaigns/c1/pages/p1");
+		await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		await screen.findByRole("region", { name: "Editing Notes" });
+		lockedBy = { userId: player.id, username: player.username };
+		await act(() => queryClient.invalidateQueries());
+		await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+		lockedBy = null;
+		await act(() => queryClient.invalidateQueries());
+		expect((await screen.findByRole("alert")).textContent).toContain("kept as a draft");
+		expect(screen.queryByRole("region", { name: "Editing Notes" })).toBeNull();
 	});
 });
