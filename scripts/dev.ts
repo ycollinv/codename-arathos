@@ -10,8 +10,9 @@ import type { Subprocess } from "bun";
 const root = join(import.meta.dir, "..");
 
 const processes: Subprocess[] = [
-	Bun.spawn(["bun", "--watch", "src/index.ts"], {
-		cwd: join(root, "apps", "server"),
+	// Started from the root so --watch also follows packages/shared.
+	Bun.spawn(["bun", "--watch", join("apps", "server", "src", "index.ts")], {
+		cwd: root,
 		stdio: ["ignore", "inherit", "inherit"],
 	}),
 	Bun.spawn(["bun", "x", "vite"], {
