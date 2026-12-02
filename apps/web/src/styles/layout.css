@@ -1,0 +1,197 @@
+/* The app's frame and the few shared patterns that have class names (ADR 0022). */
+.skip-link {
+	position: absolute;
+	left: var(--space-2);
+	top: -3rem;
+	background: var(--color-surface-raised);
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius-md);
+	z-index: 200;
+}
+.skip-link:focus {
+	top: var(--space-2);
+}
+
+/* Sub-navigation, such as the admin tabs. */
+.subnav {
+	display: flex;
+	gap: var(--space-4);
+	border-bottom: var(--border);
+	margin-bottom: var(--space-6);
+	padding-bottom: var(--space-2);
+}
+.subnav a {
+	color: var(--color-text-muted);
+	text-decoration: none;
+}
+.subnav a[data-status="active"] {
+	color: var(--color-text);
+	font-weight: 600;
+}
+
+.app-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-6);
+	background: var(--color-surface);
+	border-bottom: var(--border);
+}
+.app-header .app-name {
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--color-accent);
+	text-decoration: none;
+	font-size: var(--text-lg);
+}
+.app-header nav {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	flex-wrap: wrap;
+}
+.app-header nav a {
+	color: var(--color-text-muted);
+	text-decoration: none;
+}
+.app-header nav a:hover,
+.app-header nav a[data-status="active"] {
+	color: var(--color-text);
+}
+.app-header .react-aria-Button {
+	margin: 0;
+}
+
+.connection-banner:not(:empty) {
+	background: var(--color-warning-surface);
+	color: var(--color-text);
+	text-align: center;
+	padding: var(--space-2);
+	font-size: var(--text-sm);
+}
+
+.app-main {
+	max-width: var(--content-width);
+	margin: 0 auto;
+	padding: var(--space-8) var(--space-6);
+}
+
+/* A bordered block: page sections, editors, panels. */
+.card {
+	background: var(--color-surface);
+	border: var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-4) var(--space-6);
+	margin-bottom: var(--space-4);
+}
+.card > h2:first-child,
+.card > h3:first-child {
+	margin-top: 0;
+}
+
+/* Small inline labels: hidden content, roles. */
+.badge {
+	display: inline-block;
+	font-size: var(--text-sm);
+	font-weight: 600;
+	padding: 0 var(--space-2);
+	border-radius: var(--radius-sm);
+	background: var(--color-surface-raised);
+	color: var(--color-text-muted);
+	margin-right: var(--space-2);
+}
+.badge-hidden {
+	background: var(--color-hidden-surface);
+	color: var(--color-hidden);
+}
+.hidden-note {
+	font-size: var(--text-sm);
+	color: var(--color-text-muted);
+}
+.muted {
+	color: var(--color-text-muted);
+}
+
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	margin-bottom: var(--space-3);
+}
+.toolbar .react-aria-Button {
+	margin: 0;
+}
+
+/* The section editor: Markdown and its preview side by side, stacked on narrow screens. */
+.editor-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-4);
+	margin-bottom: var(--space-3);
+}
+@media (max-width: 48rem) {
+	.editor-grid {
+		grid-template-columns: 1fr;
+	}
+	.app-main {
+		padding: var(--space-6) var(--space-4);
+	}
+}
+.editor-grid > * {
+	min-width: 0;
+}
+.preview {
+	border: 1px dashed var(--color-border-strong);
+	border-radius: var(--radius-md);
+	padding: var(--space-3) var(--space-4);
+}
+.preview > h4:first-child {
+	margin-top: 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+
+/* CodeMirror, dark to match. */
+.cm-editor {
+	background: var(--color-bg);
+	color: var(--color-text);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	min-height: 12rem;
+	font-size: var(--text-sm);
+}
+.cm-editor.cm-focused {
+	outline: 2px solid var(--color-focus);
+}
+.cm-editor .cm-gutters {
+	background: var(--color-surface);
+	color: var(--color-text-muted);
+	border-right: var(--border);
+}
+.cm-editor .cm-activeLine,
+.cm-editor .cm-activeLineGutter {
+	background: rgb(255 255 255 / 0.04);
+}
+.cm-editor .cm-cursor {
+	border-left-color: var(--color-text);
+}
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+	background: rgb(143 180 232 / 0.25);
+}
+.cm-tooltip {
+	background: var(--color-surface-raised);
+	border: 1px solid var(--color-border-strong);
+	color: var(--color-text);
+}
+.cm-tooltip-autocomplete ul li[aria-selected] {
+	background: var(--color-accent);
+	color: var(--color-accent-text);
+}
+/* Panels and messages inside a toolbar take their own row. */
+.toolbar > section,
+.toolbar > [role="alert"] {
+	flex-basis: 100%;
+}

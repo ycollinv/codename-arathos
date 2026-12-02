@@ -77,7 +77,7 @@ function Pages({ campaignId }: { campaignId: string }) {
 	});
 
 	return (
-		<section aria-labelledby="pages-heading">
+		<section aria-labelledby="pages-heading" className="card">
 			<h2 id="pages-heading">{t("campaign.pages")}</h2>
 			{pages.isPending && <Loading />}
 			{pages.isError && <ErrorMessage error={pages.error} onRetry={() => void pages.refetch()} />}
@@ -92,7 +92,12 @@ function Pages({ campaignId }: { campaignId: string }) {
 							>
 								{page.title}
 							</Link>
-							{page.hidden && <> ({t("page.hidden")})</>}
+							{page.hidden && (
+								<>
+									{" "}
+									<span className="badge badge-hidden">{t("page.hidden")}</span>
+								</>
+							)}
 						</li>
 					))}
 				</ul>
@@ -155,7 +160,7 @@ function Members({ campaignId, isDm }: { campaignId: string; isDm: boolean }) {
 	});
 
 	return (
-		<section aria-labelledby="members-heading">
+		<section aria-labelledby="members-heading" className="card">
 			<h2 id="members-heading">{t("campaign.members")}</h2>
 			{members.isPending && <Loading />}
 			{members.isError && (
@@ -226,7 +231,7 @@ function AddMember({ campaignId }: { campaignId: string }) {
 	});
 
 	return (
-		<section aria-labelledby="add-member-heading">
+		<section aria-labelledby="add-member-heading" className="card">
 			<h2 id="add-member-heading">{t("campaign.addMember")}</h2>
 			<TextInput label={t("campaign.findAccount")} value={query} onChange={setQuery} />
 			{results.isFetching && <Loading />}

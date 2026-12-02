@@ -67,7 +67,9 @@ function PageBody({ campaignId, page }: { campaignId: string; page: PageView }) 
 		<article>
 			<h1>{page.title}</h1>
 			<HiddenMark hidden={page.hidden} />
-			<p>{t("page.campaigns", { names: page.campaigns.map((c) => c.name).join(", ") })}</p>
+			<p className="muted">
+				{t("page.campaigns", { names: page.campaigns.map((c) => c.name).join(", ") })}
+			</p>
 			<ResourceControls
 				resource={ref}
 				label={page.title}
@@ -171,7 +173,7 @@ function SectionEditor(props: EditorProps) {
 	const links = usePreviewLinks(props.campaignId, props.page);
 	const pages = useQuery(pagesQuery(props.campaignId));
 	return (
-		<section aria-label={props.heading}>
+		<section aria-label={props.heading} className="card">
 			<h3>{props.heading}</h3>
 			{props.showTitle && (
 				<TextInput
@@ -186,18 +188,24 @@ function SectionEditor(props: EditorProps) {
 					{t("page.startHidden")}
 				</Checkbox>
 			)}
-			<MarkdownEditor
-				label={t("page.markdown")}
-				value={markdown}
-				onChange={setMarkdown}
-				pageTitles={(pages.data ?? []).map((p) => p.title)}
-			/>
-			<section aria-label={t("page.preview")}>
-				<h4>{t("page.preview")}</h4>
-				<Markdown markdown={markdown} links={links} campaignId={props.campaignId} />
-			</section>
+			<div className="editor-grid">
+				<MarkdownEditor
+					label={t("page.markdown")}
+					value={markdown}
+					onChange={setMarkdown}
+					pageTitles={(pages.data ?? []).map((p) => p.title)}
+				/>
+				<section aria-label={t("page.preview")} className="preview">
+					<h4>{t("page.preview")}</h4>
+					<Markdown markdown={markdown} links={links} campaignId={props.campaignId} />
+				</section>
+			</div>
 			{props.error !== null && props.error !== undefined && <ErrorMessage error={props.error} />}
-			<Button onPress={() => props.onSave({ title, markdown, hidden })} isPending={props.isPending}>
+			<Button
+				data-variant="primary"
+				onPress={() => props.onSave({ title, markdown, hidden })}
+				isPending={props.isPending}
+			>
 				{t("page.save")}
 			</Button>{" "}
 			<Button onPress={props.onCancel}>{t("common.cancel")}</Button>
@@ -250,7 +258,7 @@ function AddSection({ campaignId, page }: { campaignId: string; page: PageView }
 function Backlinks({ page }: { page: PageView }) {
 	const { t } = useTranslation();
 	return (
-		<section aria-label={t("page.backlinks")}>
+		<section aria-label={t("page.backlinks")} className="card">
 			<h2>{t("page.backlinks")}</h2>
 			{page.backlinks.length === 0 ? (
 				<p>{t("page.noBacklinks")}</p>
@@ -338,22 +346,28 @@ function Section({
 		);
 	}
 	return (
-		<section aria-label={title} id={header ? undefined : sectionAnchor(section.title)}>
+		<section
+			aria-label={title}
+			id={header ? undefined : sectionAnchor(section.title)}
+			className="card"
+		>
 			{!header && <h2>{title}</h2>}
 			<HiddenMark hidden={section.hidden} />
-			{section.rights.edit && (
-				<Button onPress={() => setEditing(true)}>{t("page.edit", { name: title })}</Button>
-			)}
-			{section.rights.reorder && !isFirst && (
-				<Button onPress={() => move.mutate("up")} isPending={move.isPending}>
-					{t("page.moveUp", { name: title })}
-				</Button>
-			)}
-			{section.rights.reorder && !isLast && (
-				<Button onPress={() => move.mutate("down")} isPending={move.isPending}>
-					{t("page.moveDown", { name: title })}
-				</Button>
-			)}
+			<div className="toolbar">
+				{section.rights.edit && (
+					<Button onPress={() => setEditing(true)}>{t("page.edit", { name: title })}</Button>
+				)}
+				{section.rights.reorder && !isFirst && (
+					<Button onPress={() => move.mutate("up")} isPending={move.isPending}>
+						{t("page.moveUp", { name: title })}
+					</Button>
+				)}
+				{section.rights.reorder && !isLast && (
+					<Button onPress={() => move.mutate("down")} isPending={move.isPending}>
+						{t("page.moveDown", { name: title })}
+					</Button>
+				)}
+			</div>
 			{move.isError && <ErrorMessage error={move.error} />}
 			<ResourceControls
 				resource={{ campaignId, kind: "sections", id: section.id }}
@@ -385,8 +399,9 @@ function HiddenMark({ hidden }: { hidden: HiddenInfo | null }) {
 		detail = t("page.hiddenShared", { campaign: hidden.homeCampaign.name });
 	}
 	return (
-		<p>
-			<strong>{t("page.hidden")}</strong> {detail}
+		<p className="hidden-note">
+			<span className="badge badge-hidden">{t("page.hidden")}</span>
+			{detail}
 		</p>
 	);
 }
@@ -439,7 +454,7 @@ function ResourceControls({
 	const mine = new Set((myCampaigns.data ?? []).map((c) => c.id));
 	const targets = homeChoices.filter((c) => mine.has(c.id) && c.id !== hidden?.homeCampaign.id);
 	return (
-		<div>
+		<div className="toolbar">
 			{manage && (
 				<Button onPress={() => visibility.mutate()} isPending={visibility.isPending}>
 					{hidden === null ? t("page.hide", { name: label }) : t("page.reveal", { name: label })}
