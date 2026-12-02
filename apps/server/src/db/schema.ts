@@ -1,4 +1,11 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /**
  * Structured logs from the server and the web app (story E13.3).
@@ -109,3 +116,39 @@ export const passwordResets = sqliteTable(
 );
 
 export type PasswordReset = typeof passwordResets.$inferSelect;
+
+/** Campaigns (story E3.1). Settings are columns: so far, where DMs' new pages start. */
+export const campaigns = sqliteTable("campaigns", {
+	id: text("id").primaryKey(),
+	name: text("name").notNull(),
+	newPageVisibility: text("new_page_visibility", { enum: ["revealed", "hidden"] })
+		.notNull()
+		.default("revealed"),
+	createdBy: text("created_by")
+		.notNull()
+		.references(() => users.id),
+	createdAt: integer("created_at").notNull(),
+});
+
+/** Who belongs to a campaign, as DM or player (stories E3.1–E3.6). */
+export const memberships = sqliteTable(
+	"memberships",
+	{
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => campaigns.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		role: text("role", { enum: ["dm", "player"] }).notNull(),
+		addedBy: text("added_by").references(() => users.id),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.campaignId, table.userId] }),
+		index("memberships_user_id_idx").on(table.userId),
+	],
+);
+
+export type Campaign = typeof campaigns.$inferSelect;
+export type Membership = typeof memberships.$inferSelect;

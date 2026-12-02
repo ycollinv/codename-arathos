@@ -13,11 +13,13 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { UserAdmin } from "../admin/users.ts";
 import type { RateLimiters } from "../auth/rate-limit.ts";
 import type { AuthService } from "../auth/service.ts";
+import type { CampaignService } from "../campaigns/service.ts";
 import type { Db } from "../db/client.ts";
 import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
 import { adminRoutes } from "./admin-routes.ts";
 import { authRoutes } from "./auth-routes.ts";
+import { campaignRoutes } from "./campaign-routes.ts";
 import { AppError, ERROR_STATUS } from "./errors.ts";
 import { originCheck } from "./security.ts";
 import { type AppEnv, requireUser, sessionMiddleware } from "./session.ts";
@@ -32,6 +34,7 @@ export interface AppDeps {
 	trustProxy: boolean;
 	db: Db;
 	users: UserAdmin;
+	campaigns: CampaignService;
 	dataDir: string;
 	migrationsFolder: string;
 	/** Whether any live session runs; restores are refused then (story E1.6). */
@@ -120,6 +123,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
 	api.route("/", authRoutes(deps));
 	api.route("/", adminRoutes(deps));
+	api.route("/", campaignRoutes(deps));
 
 	api.notFound((c) => sendError(c, "common.not_found"));
 	app.route("/api", api);

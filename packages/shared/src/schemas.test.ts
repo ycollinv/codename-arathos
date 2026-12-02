@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	campaignNameSchema,
 	clientLogBatchSchema,
 	correlationIdOrNew,
 	correlationIdSchema,
@@ -9,6 +10,7 @@ import {
 	newCorrelationId,
 	resetPasswordPath,
 	signUpRequestSchema,
+	updateCampaignSettingsRequestSchema,
 } from "./index.ts";
 
 describe("correlation IDs", () => {
@@ -101,5 +103,24 @@ describe("admin", () => {
 			limit: 100,
 		});
 		expect(logQuerySchema.safeParse({ limit: "500" }).success).toBe(false);
+	});
+});
+
+describe("campaigns", () => {
+	test.each([
+		["Sunken Crown", true],
+		["  Été à Montréal  ", true],
+		["", false],
+		["   ", false],
+		["x".repeat(81), false],
+	])("name %p is valid: %p", (name, valid) => {
+		expect(campaignNameSchema.safeParse(name).success).toBe(valid);
+	});
+
+	test("settings changes need at least one field", () => {
+		expect(updateCampaignSettingsRequestSchema.safeParse({}).success).toBe(false);
+		expect(
+			updateCampaignSettingsRequestSchema.safeParse({ newPageVisibility: "hidden" }).success,
+		).toBe(true);
 	});
 });

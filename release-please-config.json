@@ -7,7 +7,8 @@
 		".": {
 			"release-type": "node",
 			"package-name": "arathos",
-			"changelog-path": "CHANGELOG.md"
+			"changelog-path": "CHANGELOG.md",
+			"initial-version": "0.1.0"
 		}
 	}
 }

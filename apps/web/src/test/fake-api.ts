@@ -55,6 +55,7 @@ export function signedInAs(...users: PublicUser[]): Record<string, Handler> {
 			return user === undefined ? apiError("auth.unauthenticated", 401) : json({ user });
 		},
 		"GET /api/health": () => json({ status: "ok", version: "1.2.3" }),
+		"GET /api/campaigns": () => json({ campaigns: [] }),
 	};
 }
 
