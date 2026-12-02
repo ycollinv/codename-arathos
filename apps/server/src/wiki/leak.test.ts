@@ -235,6 +235,15 @@ describe("no secret reaches a player", () => {
 });
 
 describe("the view itself", () => {
+	test("creating a page with a hidden page's title works, so nothing is revealed (ADR 0023)", async () => {
+		const response = await w.api("playerA2").send("POST", `/campaigns/${w.campaigns.a}/pages`, {
+			title: SECRETS.hiddenPage,
+		});
+		expect(response.status).toBe(201);
+		const page = (await response.json()) as { id: string };
+		for (const id of neverReadable.get("playerA2") ?? []) expect(page.id).not.toBe(id);
+	});
+
 	test("backlinks come only from sections the viewer can read (E5.8)", async () => {
 		const backlinks = async (who: Person) =>
 			(
