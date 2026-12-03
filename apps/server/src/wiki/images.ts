@@ -109,6 +109,12 @@ export class WikiImages {
 		return { file: Bun.file(this.pathOf(image.hash)), mime: image.mime };
 	}
 
+	/** The file of an image on the display view (E9.2); 404 otherwise. */
+	readForDisplay(sectionId: string, name: string) {
+		const image = this.deps.pages.displayImage(sectionId, name);
+		return { file: Bun.file(this.pathOf(image.hash)), mime: image.mime };
+	}
+
 	private pathOf(hash: string): string {
 		return join(this.deps.dataDir, ASSETS, hash.slice(0, 2), hash);
 	}

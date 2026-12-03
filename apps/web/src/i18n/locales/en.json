@@ -105,7 +105,8 @@
 		},
 		"widget": {
 			"too_many": "This campaign already has as many widgets as it can hold. Remove one first.",
-			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard."
+			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard.",
+			"pinned": "Your DM pinned this widget, so its content can't be replaced right now."
 		},
 		"scene": {
 			"too_many": "This campaign already has as many scenes as it can hold. Delete one first."

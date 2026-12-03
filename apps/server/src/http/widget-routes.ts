@@ -8,14 +8,20 @@ import {
 	updateWidgetRequestSchema,
 } from "@arathos/shared";
 import { type Context, Hono } from "hono";
+import type { SessionService } from "../sessions/service.ts";
 import type { WidgetService } from "../widgets/service.ts";
+import type { WikiImages } from "../wiki/images.ts";
 import { AppError } from "./errors.ts";
 import { readJson } from "./security.ts";
 import { type AppEnv, currentAuth, requireUser } from "./session.ts";
 
 /** Widgets and dashboards (E8.1–E8.5, ADR 0027), under `/api/campaigns/:id/`. */
-export function widgetRoutes(deps: { widgets: WidgetService }): Hono<AppEnv> {
-	const { widgets } = deps;
+export function widgetRoutes(deps: {
+	widgets: WidgetService;
+	sessions: SessionService;
+	images: WikiImages;
+}): Hono<AppEnv> {
+	const { widgets, sessions, images } = deps;
 	const routes = new Hono<AppEnv>();
 	const me = (c: Context<AppEnv>) => currentAuth(c).user.id;
 	const campaign = (c: Context<AppEnv>) => c.req.param("campaignId") ?? "";
@@ -77,6 +83,20 @@ export function widgetRoutes(deps: { widgets: WidgetService }): Hono<AppEnv> {
 	routes.post("/campaigns/:campaignId/scenes/:sceneId/activate", (c) => {
 		widgets.activateScene(campaign(c), me(c), scene(c));
 		return c.body(null, 204);
+	});
+
+	// Images on the display view (E9.2): displays have no account, so the room code and the
+	// widget showing the section stand in for one. Only that section's images are served.
+	routes.get("/display/images/:code/:widgetId/:name", (c) => {
+		const campaignId = sessions.campaignOfCode(c.req.param("code"));
+		if (campaignId === undefined) throw new AppError("common.not_found");
+		const sectionId = widgets.displayImageSection(campaignId, c.req.param("widgetId"));
+		const { file, mime } = images.readForDisplay(sectionId, c.req.param("name"));
+		return c.body(file.stream(), 200, {
+			"Content-Type": mime,
+			"Cache-Control": "private, no-cache",
+			"X-Content-Type-Options": "nosniff",
+		});
 	});
 
 	return routes;

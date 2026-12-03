@@ -18,6 +18,7 @@ import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { SessionService } from "./sessions/service.ts";
+import { registerWidgetCommands } from "./widgets/commands.ts";
 import { WidgetService } from "./widgets/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
@@ -152,8 +153,12 @@ export function createTestApp(
 		now,
 		isAtTable: (id, userId) => sessions?.isAtTable(id, userId) ?? false,
 		onDisplayChange: (id) => sessions?.refreshDisplays(id),
+		pages,
+		liveCode: (id) => sessions?.codeOf(id) ?? null,
 	});
 	sessions.setDisplayContent((id) => widgets.displayView(id));
+	pages.setPageWatcher((pageId) => widgets.pageChanged(pageId));
+	registerWidgetCommands(realtime, widgets);
 	const live = { running: false };
 	const app = createApp({
 		db,

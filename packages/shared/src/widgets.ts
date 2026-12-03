@@ -62,11 +62,18 @@ export const dmWidgetSchema = z.object({
 	number: z.number().int().min(1),
 	enabled: z.boolean(),
 	showOnPlayer: z.boolean(),
+	/** The widget's own view for this viewer, projected by the server (ADR 0029). */
+	view: z.unknown(),
 });
 export type DmWidget = z.infer<typeof dmWidgetSchema>;
 
 /** A widget as a player sees it: only enabled ones put on the player dashboard (E8.3, E8.4). */
-export const playerWidgetSchema = dmWidgetSchema.pick({ id: true, type: true, number: true });
+export const playerWidgetSchema = dmWidgetSchema.pick({
+	id: true,
+	type: true,
+	number: true,
+	view: true,
+});
 export type PlayerWidget = z.infer<typeof playerWidgetSchema>;
 
 /**

@@ -292,6 +292,16 @@ export class SessionService {
 		}
 	}
 
+	/** The campaign whose session runs under this code, if any. */
+	campaignOfCode(code: string): string | undefined {
+		return this.byCode(code)?.campaignId;
+	}
+
+	/** The live session's room code, or null (E9.1). */
+	codeOf(campaignId: string): string | null {
+		return this.session(campaignId)?.code ?? null;
+	}
+
 	private session(campaignId: string) {
 		return this.db.select().from(liveSessions).where(eq(liveSessions.campaignId, campaignId)).get();
 	}

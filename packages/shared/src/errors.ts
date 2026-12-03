@@ -55,6 +55,7 @@ export const ERROR_CODES = [
 	"widget.too_many",
 	"widget.no_player_controls",
 	"scene.too_many",
+	"widget.pinned",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

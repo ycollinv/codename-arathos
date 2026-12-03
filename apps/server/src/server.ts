@@ -15,6 +15,7 @@ import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { SessionService } from "./sessions/service.ts";
+import { registerWidgetCommands } from "./widgets/commands.ts";
 import { WidgetService } from "./widgets/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
@@ -86,8 +87,12 @@ export async function startServer(
 		realtime,
 		isAtTable: liveSessions.isAtTable.bind(liveSessions),
 		onDisplayChange: liveSessions.refreshDisplays.bind(liveSessions),
+		pages,
+		liveCode: liveSessions.codeOf.bind(liveSessions),
 	});
 	liveSessions.setDisplayContent(widgets.displayView.bind(widgets));
+	pages.setPageWatcher(widgets.pageChanged.bind(widgets));
+	registerWidgetCommands(realtime, widgets);
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
