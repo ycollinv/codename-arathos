@@ -22,7 +22,7 @@ async function openSocket() {
 }
 
 async function subscribedTo(socket: FakeSocket, topic: string) {
-	// Generous: on a busy CI runner, routing and the first queries take a while.
+	// Generous: on a busy CI runner, routing and the first queries can take a while.
 	await waitFor(
 		() =>
 			expect(
