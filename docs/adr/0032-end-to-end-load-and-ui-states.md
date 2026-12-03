@@ -37,7 +37,8 @@
   - The display's connection indicator no longer fades: axe flagged its contrast.
   - The widgets' own search forms are no longer search landmarks, because two widgets
     side by side made duplicate landmarks.
-- **Raspberry Pi check** (E11.4). This needs the hardware: Yannik runs it at the MVP gate.
+- **Display performance check** (E11.4). This needs the computer that will drive the
+  table screen: Yannik runs it at the MVP gate.
 
 ## Reasons
 

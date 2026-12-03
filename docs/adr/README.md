@@ -50,3 +50,4 @@ records _why_ a choice was made and what it rules out.
 | [0032](0032-end-to-end-load-and-ui-states.md)   | End-to-end tests, load test and UI states                      | Accepted |
 | [0033](0033-mvp-closeout.md)                    | MVP closeout: offline writing, resend conflicts, correlation   | Accepted |
 | [0034](0034-seeded-dev-data.md)                 | A seeded table for development                                 | Accepted |
+| [0035](0035-no-display-hardware-target.md)      | No set hardware for the display view                           | Accepted |
