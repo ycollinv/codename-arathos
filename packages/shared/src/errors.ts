@@ -47,6 +47,7 @@ export const ERROR_CODES = [
 	"page.header_follows_page",
 	"section.locked",
 	"section.not_locked",
+	"image.unsupported",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

@@ -160,13 +160,20 @@ export interface RestoreDeps extends BackupDeps {
 }
 
 function tableNames(db: Db, schema: "main" | "src"): string[] {
-	return db.$client
-		.query<{ name: string }, []>(
-			`SELECT name FROM ${schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+	const rows = db.$client
+		.query<{ name: string; sql: string | null }, []>(
+			`SELECT name, sql FROM ${schema}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
 		)
-		.all()
+		.all();
+	// Virtual tables (the FTS5 search index) are copied through their own interface; the
+	// shadow tables SQLite keeps behind them (search_index_data, …) are left to it.
+	const virtual = rows
+		.filter((row) => row.sql?.toUpperCase().startsWith("CREATE VIRTUAL TABLE") ?? false)
+		.map((row) => row.name);
+	return rows
 		.map((row) => row.name)
-		.filter((name) => !KEPT_TABLES.has(name));
+		.filter((name) => !KEPT_TABLES.has(name))
+		.filter((name) => !virtual.some((table) => name.startsWith(`${table}_`)));
 }
 
 function columns(db: Db, table: string): string[] {

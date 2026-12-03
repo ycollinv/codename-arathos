@@ -15,6 +15,7 @@ import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
+import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
 import { PageService } from "./wiki/pages.ts";
 
@@ -92,6 +93,7 @@ export async function startServer(
 		realtime,
 		pages,
 		locks,
+		images: new WikiImages({ db, logger, pages, dataDir: config.dataDir }),
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.

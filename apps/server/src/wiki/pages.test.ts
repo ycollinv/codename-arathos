@@ -30,10 +30,15 @@ describe("creating pages (E5.1)", () => {
 		expect(body.sections.map((s) => s.kind)).toEqual(["header"]);
 		expect(body.campaigns).toEqual([{ id: w.campaigns.a, name: "Ashfall" }]);
 		expect(body.hidden).toBeNull();
-		expect(body.rights).toEqual({ manage: true, moveHome: false, addToCampaign: true });
+		expect(body.rights).toEqual({
+			manage: true,
+			moveHome: false,
+			addToCampaign: true,
+			editDetails: true,
+		});
 
 		const list = await (await w.api("playerA2").get(`/campaigns/${w.campaigns.a}/pages`)).json();
-		expect(list).toEqual({ pages: [{ id, title: "The Old Mill", hidden: false }] });
+		expect(list).toMatchObject({ pages: [{ id, title: "The Old Mill", hidden: false, tags: [] }] });
 		expect(t.out.lines.some((l) => l["event"] === "wiki.page_created")).toBe(true);
 		expect(JSON.stringify(t.out.lines)).not.toContain("Old Mill");
 	});

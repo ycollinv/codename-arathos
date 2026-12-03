@@ -18,6 +18,7 @@ import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
+import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
 import { PageService } from "./wiki/pages.ts";
 
@@ -63,6 +64,7 @@ export interface TestApp {
 	realtime: RealtimeHub;
 	pages: PageService;
 	locks: SectionLocks;
+	images: WikiImages;
 	/** Fires the lock-release timers a test scheduled (they never fire on their own). */
 	timers: { pending: Map<number, () => void>; runAll(): void };
 	/** The data folder (database and assets). */
@@ -119,6 +121,7 @@ export function createTestApp(
 		clearTimer: (timer) => void pending.delete(timer as unknown as number),
 	});
 	registerWikiCommands(realtime, locks);
+	const images = new WikiImages({ db, logger, pages, dataDir: dir.path, now });
 	const live = { running: false };
 	const app = createApp({
 		db,
@@ -128,6 +131,7 @@ export function createTestApp(
 		realtime,
 		pages,
 		locks,
+		images,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running,
@@ -149,6 +153,7 @@ export function createTestApp(
 		realtime,
 		pages,
 		locks,
+		images,
 		timers,
 		dataDir: dir.path,
 		live,

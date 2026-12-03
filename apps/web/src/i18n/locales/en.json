@@ -93,6 +93,9 @@
 		"section": {
 			"locked": "Someone else is editing this section.",
 			"not_locked": "You are no longer editing this section. Your text is kept as a draft."
+		},
+		"image": {
+			"unsupported": "Upload a PNG, JPEG, WebP or GIF image."
 		}
 	},
 	"nav": {

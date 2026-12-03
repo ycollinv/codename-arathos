@@ -300,3 +300,42 @@ export const drafts = sqliteTable(
 	},
 	(table) => [primaryKey({ columns: [table.sectionId, table.userId] })],
 );
+
+/** A page's tags (E5.3): free text, in the order they were added. */
+export const pageTags = sqliteTable(
+	"page_tags",
+	{
+		pageId: text("page_id")
+			.notNull()
+			.references(() => pages.id, { onDelete: "cascade" }),
+		tag: text("tag").notNull(),
+		tagKey: text("tag_key").notNull(),
+		position: integer("position").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.pageId, table.tagKey] }),
+		index("page_tags_tag_key_idx").on(table.tagKey),
+	],
+);
+
+/**
+ * Images uploaded to a page (E5.9): `![[name]]` in its sections, or its thumbnail. The
+ * file lives in the assets folder under its content hash; the name is unique per page.
+ */
+export const pageImages = sqliteTable(
+	"page_images",
+	{
+		pageId: text("page_id")
+			.notNull()
+			.references(() => pages.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		hash: text("hash").notNull(),
+		mime: text("mime").notNull(),
+		bytes: integer("bytes").notNull(),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.pageId, table.name] }),
+		index("page_images_hash_idx").on(table.hash),
+	],
+);

@@ -56,6 +56,7 @@ describe("adding and editing sections (E5.4, E5.5)", () => {
 			edit: true,
 			reorder: true,
 			forceUnlock: false,
+			delete: true,
 		});
 		expect(JSON.stringify(t.out.lines)).not.toContain("Loud");
 	});
@@ -94,6 +95,7 @@ describe("adding and editing sections (E5.4, E5.5)", () => {
 			edit: true,
 			reorder: false,
 			forceUnlock: false,
+			delete: false,
 		});
 		expect(
 			(await save("playerA", header?.id ?? "", { title: "Ignored", markdown: "Intro", version: 1 }))
