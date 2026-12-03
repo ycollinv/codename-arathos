@@ -29,6 +29,8 @@ const SECRETS = {
 	laterHidden: "MARK-hidden-after-reveal",
 	homeBSecret: "MARK-home-b-secret",
 	linkingSecret: "MARK-hidden-section-with-a-link",
+	secretTag: "MARK-tag-on-hidden-page",
+	secretMetadata: "MARK-metadata-on-hidden-page",
 } as const;
 
 const ALLOWED: Partial<Record<Person, string[]>> = {
@@ -42,6 +44,7 @@ const neverReadable = new Map<Person, Set<string>>();
 const knownPages: { campaignId: string; pageId: string }[] = [];
 const knownSections: { campaignId: string; sectionId: string }[] = [];
 let tavern = "";
+let secretImage = { page: "", name: "" };
 
 async function connect(who: Person) {
 	const url = new URL(`/api/ws?as=${w.id(who)}`, server.url);
@@ -118,6 +121,28 @@ beforeAll(async () => {
 		visibility: "hidden",
 	});
 
+	// E5.9: an image used only in a hidden section, and tags and metadata on a hidden page.
+	const form = new FormData();
+	form.append(
+		"file",
+		new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7])], "x.png"),
+	);
+	const uploaded = await t.app.request(`/api/campaigns/${a}/pages/${notes}/images`, {
+		method: "POST",
+		body: form,
+		headers: { cookie: w.people.dmA.cookie, "x-arathos-account": w.id("dmA") },
+	});
+	secretImage = { page: notes, name: ((await uploaded.json()) as { name: string }).name };
+	t.pages.addSection(a, notes, w.id("dmA"), {
+		title: "DM map",
+		markdown: `![[${secretImage.name}]]`,
+		visibility: "hidden",
+	});
+	await w.api("dmA").send("PATCH", `/campaigns/${a}/pages/${hiddenPage}`, {
+		tags: [SECRETS.secretTag],
+		metadata: [{ key: "Lair", value: SECRETS.secretMetadata }],
+	});
+
 	// E6.1 again: something readable, then hidden.
 	const later = await w.createPage("dmA", a, "Rumours");
 	const rumour = t.pages.addSection(a, later, w.id("dmA"), {
@@ -171,6 +196,8 @@ async function readEverything(who: Person): Promise<string> {
 	const paths = ["/campaigns"];
 	for (const id of Object.values(w.campaigns)) {
 		paths.push(`/campaigns/${id}`, `/campaigns/${id}/pages`, `/campaigns/${id}/members`);
+		// Every marker starts with MARK, so one search finds any that leak (E5.10).
+		paths.push(`/campaigns/${id}/search?q=MARK`, `/campaigns/${id}/search?q=vault`);
 	}
 	for (const { campaignId, pageId } of knownPages) {
 		const base = `/campaigns/${campaignId}/pages/${pageId}`;
@@ -235,6 +262,21 @@ describe("no secret reaches a player", () => {
 });
 
 describe("the view itself", () => {
+	test("an image used only in a hidden section is a 404 for players (E5.9)", async () => {
+		for (const who of PLAYERS) {
+			const response = await t.app.request(
+				`/api/campaigns/${w.campaigns.a}/pages/${secretImage.page}/images/${secretImage.name}`,
+				{ headers: { cookie: w.people[who].cookie, "x-arathos-account": w.id(who) } },
+			);
+			expect(response.status).toBe(404);
+		}
+		const dm = await t.app.request(
+			`/api/campaigns/${w.campaigns.a}/pages/${secretImage.page}/images/${secretImage.name}`,
+			{ headers: { cookie: w.people.dmA.cookie, "x-arathos-account": w.id("dmA") } },
+		);
+		expect(dm.status).toBe(200);
+	});
+
 	test("creating a page with a hidden page's title works, so nothing is revealed (ADR 0023)", async () => {
 		const response = await w.api("playerA2").send("POST", `/campaigns/${w.campaigns.a}/pages`, {
 			title: SECRETS.hiddenPage,

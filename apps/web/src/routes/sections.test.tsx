@@ -9,7 +9,14 @@ import { renderApp } from "../test/render-app.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const rights = { manage: false, moveHome: false, edit: false, reorder: false, forceUnlock: false };
+const rights = {
+	manage: false,
+	moveHome: false,
+	edit: false,
+	reorder: false,
+	forceUnlock: false,
+	delete: false,
+};
 const section = (o: Partial<PageView["sections"][number]>): PageView["sections"][number] => ({
 	id: "s1",
 	kind: "section",
@@ -27,7 +34,11 @@ const page = (sections: PageView["sections"], backlinks: PageView["backlinks"] =
 	title: "Mill",
 	campaigns: [{ id: "c1", name: "Ashfall" }],
 	hidden: null,
-	rights: { manage: false, moveHome: false, addToCampaign: false },
+	rights: { manage: false, moveHome: false, addToCampaign: false, editDetails: false },
+	tags: [],
+	metadata: [],
+	thumbnail: null,
+	updatedAt: 0,
 	sections,
 	backlinks,
 });
@@ -304,5 +315,32 @@ describe("locks and drafts (E5.6, E5.7)", () => {
 		await act(() => queryClient.invalidateQueries());
 		expect((await screen.findByRole("alert")).textContent).toContain("kept as a draft");
 		expect(screen.queryByRole("region", { name: "Editing Notes" })).toBeNull();
+	});
+});
+
+describe("images in the editor (E5.9)", () => {
+	test("uploading inserts ![[name]] at the cursor; the preview shows it", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page([section({ title: "Notes", markdown: "Map: ", rights: { ...rights, edit: true } })]),
+				),
+			"POST /api/campaigns/c1/pages/p1/images": () => json({ name: "keep.png" }, 201),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		const editor = await screen.findByRole("region", { name: "Editing Notes" });
+		await waitFor(() => expect(editor.querySelector(".cm-content")).not.toBeNull());
+		await userEvent.upload(
+			within(editor).getByLabelText("Image"),
+			new File([new Uint8Array([1])], "keep.png", { type: "image/png" }),
+		);
+		await waitFor(() =>
+			expect(editor.querySelector(".cm-content")?.textContent).toContain("![[keep.png]]"),
+		);
+		const preview = within(editor).getByRole("region", { name: "Preview" });
+		expect(within(preview).getByRole("img", { name: "keep.png" })).toBeTruthy();
 	});
 });

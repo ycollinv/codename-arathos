@@ -35,6 +35,8 @@ import { NotFound } from "../routes/NotFound.tsx";
 import { Page } from "../routes/Page.tsx";
 import { ResetPassword } from "../routes/ResetPassword.tsx";
 import { SignIn } from "../routes/SignIn.tsx";
+import { WikiHome } from "../routes/WikiHome.tsx";
+import { WikiSearch } from "../routes/WikiSearch.tsx";
 import { useLogger } from "./logger-context.tsx";
 import { useRealtime, useRealtimeStatus } from "./realtime-context.tsx";
 
@@ -115,7 +117,8 @@ function Navigation() {
 
 	return (
 		<nav aria-label={t("nav.label")}>
-			<Link to="/">{t("nav.home")}</Link> <Link to="/account">{t("nav.account")}</Link>{" "}
+			<Link to="/">{t("nav.home")}</Link> <Link to="/wiki">{t("nav.wiki")}</Link>{" "}
+			<Link to="/account">{t("nav.account")}</Link>{" "}
 			{user.isAdmin && <Link to="/admin/users">{t("nav.admin")}</Link>}{" "}
 			<MenuTrigger>
 				<Button>{t("nav.accountMenu", { username: user.username })}</Button>
@@ -206,6 +209,17 @@ const pageRoute = createRoute({
 	getParentRoute: () => signedInRoute,
 	path: "/campaigns/$campaignId/pages/$pageId",
 	component: Page,
+});
+const wikiRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/wiki",
+	component: WikiHome,
+});
+const searchRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/campaigns/$campaignId/search",
+	validateSearch: z.object({ q: z.string().optional() }),
+	component: WikiSearch,
 });
 const newPageRoute = createRoute({
 	getParentRoute: () => signedInRoute,
@@ -303,6 +317,8 @@ const routeTree = rootRoute.addChildren([
 		campaignSettingsRoute,
 		pageRoute,
 		newPageRoute,
+		wikiRoute,
+		searchRoute,
 		adminRoute.addChildren([
 			adminIndexRoute,
 			adminUsersRoute,

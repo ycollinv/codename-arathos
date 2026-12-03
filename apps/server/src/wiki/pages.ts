@@ -3,11 +3,15 @@ import {
 	extractWikiLinks,
 	type HiddenInfo,
 	type LinkTargets,
+	type MetadataEntry,
+	metadataEntrySchema,
 	type PageSummary,
 	type PageView,
+	type SearchResult,
 	type SectionView,
 	titleKeyOf,
 	topic,
+	type UpdatePageDetailsRequest,
 	type Visibility,
 	WIKI_PAGE_CHANGED,
 } from "@arathos/shared";
@@ -20,7 +24,9 @@ import {
 	memberships,
 	type Page,
 	pageCampaigns,
+	pageImages,
 	pages,
+	pageTags,
 	type Section,
 	sections,
 	shares,
@@ -42,6 +48,7 @@ import {
 	seesOwner,
 	type ViewerAccess,
 } from "./access.ts";
+import { SearchIndex, snippetOf } from "./search.ts";
 
 const byTitle = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
@@ -76,8 +83,10 @@ export class PageService {
 	private readonly realtime: Realtime;
 	/** Who holds each section's lock (set by SectionLocks). */
 	private lockHolder: (sectionId: string) => string | undefined = () => undefined;
+	private readonly index: SearchIndex;
 
 	constructor(deps: PageServiceDeps) {
+		this.index = new SearchIndex(deps.db);
 		this.db = deps.db;
 		this.logger = deps.logger;
 		this.campaigns = deps.campaigns;
@@ -101,9 +110,16 @@ export class PageService {
 			.where(eq(pageCampaigns.campaignId, campaignId))
 			.all()
 			.map((row) => row.id);
-		return this.loadPages(ids)
-			.filter(({ facts }) => canReadPage(viewer, facts))
-			.map(({ page }) => ({ id: page.id, title: page.title, hidden: page.state === "hidden" }))
+		const readable = this.loadPages(ids).filter(({ facts }) => canReadPage(viewer, facts));
+		const tags = this.tagsOf(readable.map(({ page }) => page.id));
+		return readable
+			.map(({ page }) => ({
+				id: page.id,
+				title: page.title,
+				hidden: page.state === "hidden",
+				tags: tags.get(page.id) ?? [],
+				updatedAt: page.updatedAt,
+			}))
 			.sort((a, b) => byTitle.compare(a.title, b.title));
 	}
 
@@ -161,7 +177,12 @@ export class PageService {
 				manage: pageManage,
 				moveHome: facts.ownerId === viewer.userId && facts.state === "hidden",
 				addToCampaign: canAddToCampaign(viewer, facts),
+				editDetails: pageManage,
 			},
+			tags: this.tagsOf([page.id]).get(page.id) ?? [],
+			metadata: metadataOf(page),
+			thumbnail: page.thumbnailHash,
+			updatedAt: page.updatedAt,
 			...(pageManage ? { shares: shareList(facts.shares) } : {}),
 			sections: readable.map(({ section, facts: sFacts }): SectionView => {
 				const header = section.kind === "header";
@@ -180,6 +201,7 @@ export class PageService {
 						moveHome: !header && sFacts.ownerId === viewer.userId && sFacts.state === "hidden",
 						edit: canEdit(viewer, sFacts),
 						reorder: !header && canReorder(viewer, facts, sFacts),
+						delete: manage,
 						forceUnlock:
 							lockedBy !== null &&
 							lockedBy.userId !== viewer.userId &&
@@ -389,9 +411,16 @@ export class PageService {
 				.run();
 		});
 		this.linkExisting(page.id, campaignId, page.titleKey);
+		this.index.putPage(page.id, page.title);
 		this.logger.info({ campaignId, pageId: page.id, state }, "wiki.page_created");
 		this.changed(page.id, new Set());
-		return { id: page.id, title: page.title, hidden: state === "hidden" };
+		return {
+			id: page.id,
+			title: page.title,
+			hidden: state === "hidden",
+			tags: [],
+			updatedAt: now,
+		};
 	}
 
 	/**
@@ -432,6 +461,8 @@ export class PageService {
 			})
 			.run();
 		this.storeLinks(id, content.markdown, campaignId, viewer);
+		this.index.putSection(id, page.id, `${content.title} ${content.markdown}`);
+		this.touch(page.id);
 		this.logger.info({ campaignId, pageId, sectionId: id }, "wiki.section_added");
 		this.changed(page.id, new Set(), { sectionId: id });
 		return id;
@@ -463,6 +494,8 @@ export class PageService {
 			.where(eq(sections.id, sectionId))
 			.run();
 		this.storeLinks(sectionId, content.markdown, campaignId, viewer);
+		this.index.putSection(sectionId, target.pageId, `${content.title} ${content.markdown}`);
+		this.touch(target.pageId);
 		this.logger.info({ campaignId, pageId: target.pageId, sectionId }, "wiki.section_saved");
 		this.changed(target.pageId, before, { sectionId });
 	}
@@ -503,6 +536,242 @@ export class PageService {
 			"wiki.section_moved",
 		);
 		this.changed(target.pageId, this.readersOf(target.pageId, sectionId), { sectionId });
+	}
+
+	// --- Details, deletion, images, search (E5.3, E5.9–E5.11) -----------------------------
+
+	/**
+	 * Renames the page and sets its thumbnail, tags and metadata: its owner or a DM of its
+	 * home campaign (E5.3, ADR 0025). A new title must be free among pages they can read.
+	 */
+	updateDetails(
+		campaignId: string,
+		pageId: string,
+		userId: string,
+		changes: UpdatePageDetailsRequest,
+	): void {
+		const viewer = this.viewer(userId);
+		const { page, facts } = this.readable(campaignId, pageId, viewer);
+		if (!canManage(viewer, facts)) throw new AppError("common.forbidden");
+		const before = this.readersOf(pageId);
+		const set: Partial<Page> = { version: page.version + 1, updatedAt: this.now() };
+		if (changes.title !== undefined && titleKey(changes.title) !== page.titleKey) {
+			for (const id of facts.campaignIds) this.assertTitleFree(id, titleKey(changes.title), viewer);
+		}
+		if (changes.title !== undefined) {
+			set.title = changes.title.trim();
+			set.titleKey = titleKey(changes.title);
+		}
+		if (changes.metadata !== undefined) {
+			set.metadataJson = JSON.stringify(
+				changes.metadata.map((entry) => ({ key: entry.key.trim(), value: entry.value })),
+			);
+		}
+		if (changes.thumbnail !== undefined) {
+			if (changes.thumbnail !== null && this.image(pageId, changes.thumbnail) === undefined)
+				throw new AppError("common.validation_failed");
+			set.thumbnailHash = changes.thumbnail;
+		}
+		this.db.transaction((tx) => {
+			tx.update(pages).set(set).where(eq(pages.id, pageId)).run();
+			if (changes.tags !== undefined) {
+				tx.delete(pageTags).where(eq(pageTags.pageId, pageId)).run();
+				const seen = new Set<string>();
+				changes.tags.forEach((tag, position) => {
+					const key = titleKey(tag);
+					if (seen.has(key)) return;
+					seen.add(key);
+					tx.insert(pageTags).values({ pageId, tag: tag.trim(), tagKey: key, position }).run();
+				});
+			}
+		});
+		this.indexPage(pageId);
+		this.logger.info(
+			{ campaignId, pageId, fields: Object.keys(changes).join(",") },
+			"wiki.page_details_changed",
+		);
+		this.changed(pageId, before);
+	}
+
+	/** Deletes a page for good, in every campaign (E5.11): its owner or a DM of its home. */
+	deletePage(campaignId: string, pageId: string, userId: string): void {
+		const viewer = this.viewer(userId);
+		const { facts } = this.readable(campaignId, pageId, viewer);
+		if (!canManage(viewer, facts)) throw new AppError("common.forbidden");
+		const before = this.readersOf(pageId);
+		const sectionIds = this.db
+			.select({ id: sections.id })
+			.from(sections)
+			.where(eq(sections.pageId, pageId))
+			.all()
+			.map((row) => row.id);
+		const hashes = this.imageHashes(pageId);
+		this.db.transaction((tx) => {
+			tx.delete(shares)
+				.where(and(eq(shares.resourceKind, "page"), eq(shares.resourceId, pageId)))
+				.run();
+			if (sectionIds.length > 0) {
+				tx.delete(shares)
+					.where(and(eq(shares.resourceKind, "section"), inArray(shares.resourceId, sectionIds)))
+					.run();
+			}
+			tx.delete(pages).where(eq(pages.id, pageId)).run();
+		});
+		this.index.removePage(pageId);
+		this.onImagesReleased(hashes);
+		this.logger.info({ campaignId, pageId, sections: sectionIds.length }, "wiki.page_deleted");
+		this.changed(pageId, before, { formerCampaigns: [...facts.campaignIds], gone: true });
+	}
+
+	/** Deletes a section for good (E5.11): its author or a DM of its home campaign. */
+	deleteSection(campaignId: string, sectionId: string, userId: string): void {
+		const viewer = this.viewer(userId);
+		const target = this.locate(campaignId, "section", sectionId, viewer);
+		if (target.kind === "header") throw new AppError("page.header_follows_page");
+		if (!canManage(viewer, target)) throw new AppError("common.forbidden");
+		const before = this.readersOf(target.pageId, sectionId);
+		this.db.transaction((tx) => {
+			tx.delete(shares)
+				.where(and(eq(shares.resourceKind, "section"), eq(shares.resourceId, sectionId)))
+				.run();
+			tx.delete(sections).where(eq(sections.id, sectionId)).run();
+		});
+		this.index.removeSection(sectionId);
+		this.touch(target.pageId);
+		this.logger.info({ campaignId, pageId: target.pageId, sectionId }, "wiki.section_deleted");
+		this.changed(target.pageId, before, { sectionId, gone: true });
+	}
+
+	/** Called with content hashes a deleted page no longer uses (files may go). */
+	private onImagesReleased: (hashes: string[]) => void = () => undefined;
+	setImagesReleased(handler: (hashes: string[]) => void): void {
+		this.onImagesReleased = handler;
+	}
+
+	/** Anyone who can read the page may upload to it, as they may add a section. */
+	assertCanUpload(campaignId: string, pageId: string, userId: string): void {
+		this.readable(campaignId, pageId, this.viewer(userId));
+	}
+
+	image(pageId: string, name: string) {
+		return this.db
+			.select()
+			.from(pageImages)
+			.where(and(eq(pageImages.pageId, pageId), eq(pageImages.name, name)))
+			.get();
+	}
+
+	private imageHashes(pageId: string): string[] {
+		return this.db
+			.select({ hash: pageImages.hash })
+			.from(pageImages)
+			.where(eq(pageImages.pageId, pageId))
+			.all()
+			.map((row) => row.hash);
+	}
+
+	/**
+	 * An image the viewer may see (E5.9): the thumbnail of a page they can read, or one
+	 * embedded in a section they can read. Anything else is a 404.
+	 */
+	readableImage(campaignId: string, pageId: string, name: string, userId: string) {
+		const viewer = this.viewer(userId);
+		const { page, facts } = this.readable(campaignId, pageId, viewer);
+		const image = this.image(pageId, name);
+		if (image === undefined) throw new AppError("common.not_found");
+		if (page.thumbnailHash === name) return image;
+		const rows = this.db.select().from(sections).where(eq(sections.pageId, pageId)).all();
+		const shareSets = this.shareSets(
+			"section",
+			rows.map((r) => r.id),
+		);
+		const embed = `![[${name}]]`;
+		const used = rows.some(
+			(section) =>
+				section.markdown.includes(embed) &&
+				canReadSection(viewer, facts, sectionFacts(section, shareSets)),
+		);
+		if (!used) throw new AppError("common.not_found");
+		return image;
+	}
+
+	/**
+	 * Full-text search in a campaign (E5.10): only pages and sections the viewer can read,
+	 * so results never include or hint at anything else.
+	 */
+	search(campaignId: string, userId: string, query: string): SearchResult[] {
+		const viewer = this.viewer(userId);
+		if (!viewer.roles.has(campaignId)) throw new AppError("common.not_found");
+		const rows = this.index.query(query);
+		const loaded = new Map(
+			this.loadPages([...new Set(rows.map((r) => r.page_id))]).map((l) => [l.page.id, l]),
+		);
+		const sectionRows = new Map(
+			rows.some((r) => r.kind === "section")
+				? this.db
+						.select()
+						.from(sections)
+						.where(
+							inArray(
+								sections.id,
+								rows.filter((r) => r.kind === "section").map((r) => r.resource_id),
+							),
+						)
+						.all()
+						.map((s) => [s.id, s])
+				: [],
+		);
+		const shareSets = this.shareSets("section", [...sectionRows.keys()]);
+		const results: SearchResult[] = [];
+		for (const row of rows) {
+			const page = loaded.get(row.page_id);
+			if (page === undefined || !page.facts.campaignIds.includes(campaignId)) continue;
+			if (!canReadPage(viewer, page.facts)) continue;
+			let section: Section | undefined;
+			if (row.kind === "section") {
+				section = sectionRows.get(row.resource_id);
+				if (section === undefined) continue;
+				if (!canReadSection(viewer, page.facts, sectionFacts(section, shareSets))) continue;
+			}
+			results.push({
+				pageId: page.page.id,
+				pageTitle: page.page.title,
+				campaignId,
+				sectionId: section?.id ?? null,
+				sectionTitle: section === undefined ? null : section.title,
+				snippet: snippetOf(row.body, query),
+			});
+			if (results.length >= 50) break;
+		}
+		this.logger.info({ campaignId, results: results.length }, "wiki.searched");
+		return results;
+	}
+
+	private tagsOf(pageIds: readonly string[]): Map<string, string[]> {
+		const result = new Map<string, string[]>();
+		if (pageIds.length === 0) return result;
+		const rows = this.db
+			.select()
+			.from(pageTags)
+			.where(inArray(pageTags.pageId, [...pageIds]))
+			.orderBy(pageTags.position)
+			.all();
+		for (const row of rows) result.set(row.pageId, [...(result.get(row.pageId) ?? []), row.tag]);
+		return result;
+	}
+
+	/** The page's own search row: title, tags and metadata. */
+	private indexPage(pageId: string): void {
+		const page = this.db.select().from(pages).where(eq(pages.id, pageId)).get();
+		if (page === undefined) return;
+		const tags = this.tagsOf([pageId]).get(pageId) ?? [];
+		const metadata = metadataOf(page).flatMap((entry) => [entry.key, entry.value]);
+		this.index.putPage(pageId, [page.title, ...tags, ...metadata].join(" "));
+	}
+
+	/** Any change to a page or its sections makes it "last updated" now. */
+	private touch(pageId: string): void {
+		this.db.update(pages).set({ updatedAt: this.now() }).where(eq(pages.id, pageId)).run();
 	}
 
 	/** A section the user may edit through this campaign: 404 if unreadable, 403 if not theirs. */
@@ -898,9 +1167,10 @@ export class PageService {
 	private changed(
 		pageId: string,
 		before: ReadonlySet<string>,
-		options: { sectionId?: string | undefined; formerCampaigns?: string[] } = {},
+		options: { sectionId?: string | undefined; formerCampaigns?: string[]; gone?: boolean } = {},
 	) {
-		const after = this.readersOf(pageId, options.sectionId);
+		// Something deleted concerns only those who could read it.
+		const after = options.gone ? new Set<string>() : this.readersOf(pageId, options.sectionId);
 		const formerCampaigns = options.formerCampaigns ?? [];
 		const notify = [...new Set([...before, ...after])];
 		const campaignIds = [
@@ -916,6 +1186,15 @@ export class PageService {
 function openThrough(page: PageFacts, current: string, viewer: ViewerAccess): string {
 	if (page.campaignIds.includes(current)) return current;
 	return page.campaignIds.find((id) => viewer.roles.has(id)) ?? current;
+}
+
+function metadataOf(page: Page): MetadataEntry[] {
+	try {
+		const parsed = metadataEntrySchema.array().safeParse(JSON.parse(page.metadataJson));
+		return parsed.success ? parsed.data : [];
+	} catch {
+		return [];
+	}
 }
 
 const sectionOf = (kind: ResourceKind, id: string) => (kind === "section" ? id : undefined);

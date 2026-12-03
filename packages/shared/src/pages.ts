@@ -31,11 +31,30 @@ export type UpdateSectionRequest = z.infer<typeof updateSectionRequestSchema>;
 
 export const moveSectionRequestSchema = z.object({ direction: z.enum(["up", "down"]) });
 
-/** A page in a campaign's list, as the viewer may see it (story E5.1). */
+export const TAG_MAX = 40;
+export const TAGS_PER_PAGE = 20;
+export const METADATA_KEY_MAX = 60;
+export const METADATA_VALUE_MAX = 500;
+export const METADATA_ENTRIES_MAX = 50;
+/** Uploaded images: at most 10 MB, PNG, JPEG, WebP or GIF (ADR 0025). */
+export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
+
+export const tagSchema = z.string().trim().min(1).max(TAG_MAX);
+export const metadataEntrySchema = z.object({
+	key: z.string().trim().min(1).max(METADATA_KEY_MAX),
+	value: z.string().max(METADATA_VALUE_MAX),
+});
+export type MetadataEntry = z.infer<typeof metadataEntrySchema>;
+
+/** A page in a campaign's list, as the viewer may see it (story E5.1, E5.2). */
 export const pageSummarySchema = z.object({
 	id: z.string(),
 	title: z.string(),
 	hidden: z.boolean(),
+	tags: z.array(z.string()).default([]),
+	/** When the page or any of its sections last changed (timestamps aren't masked). */
+	updatedAt: z.number().default(0),
 });
 export type PageSummary = z.infer<typeof pageSummarySchema>;
 
@@ -43,6 +62,33 @@ export const listPagesResponseSchema = z.object({ pages: z.array(pageSummarySche
 export type ListPagesResponse = z.infer<typeof listPagesResponseSchema>;
 
 export const createPageRequestSchema = z.object({ title: pageTitleSchema });
+
+/** Page details (E5.3): any subset; owner or a DM of the home campaign. */
+export const updatePageDetailsRequestSchema = z
+	.object({
+		title: pageTitleSchema,
+		tags: z.array(tagSchema).max(TAGS_PER_PAGE),
+		metadata: z.array(metadataEntrySchema).max(METADATA_ENTRIES_MAX),
+		/** An image already uploaded to the page, or null for the placeholder. */
+		thumbnail: z.string().min(1).nullable(),
+	})
+	.partial()
+	.refine((body) => Object.keys(body).length > 0, { message: "nothing to change" });
+export type UpdatePageDetailsRequest = z.infer<typeof updatePageDetailsRequestSchema>;
+
+export const uploadImageResponseSchema = z.object({ name: z.string() });
+
+/** One search hit: a page, or a section of it, that the viewer can read (E5.10). */
+export const searchResultSchema = z.object({
+	pageId: z.string(),
+	pageTitle: z.string(),
+	campaignId: z.string(),
+	sectionId: z.string().nullable(),
+	sectionTitle: z.string().nullable(),
+	snippet: z.string(),
+});
+export type SearchResult = z.infer<typeof searchResultSchema>;
+export const searchResponseSchema = z.object({ results: z.array(searchResultSchema) });
 export type CreatePageRequest = z.infer<typeof createPageRequestSchema>;
 
 const ref = z.object({ id: z.string(), name: z.string() });
@@ -91,6 +137,8 @@ export const sectionViewSchema = z.object({
 		reorder: z.boolean(),
 		/** Release someone else's lock: DMs of the section's home campaign (E5.6). */
 		forceUnlock: z.boolean(),
+		/** Delete it: the author or a DM of its home campaign (E5.11). */
+		delete: z.boolean().default(false),
 	}),
 	links: linkTargetsSchema,
 	/** Who is editing it, for anyone who can read it (E5.6). */
@@ -110,7 +158,14 @@ export const pageViewSchema = z.object({
 	rights: resourceRightsSchema.extend({
 		/** Add the page to another campaign: the owner or a DM of its campaigns. */
 		addToCampaign: z.boolean(),
+		/** Rename and set thumbnail, tags and metadata; delete (E5.3, E5.11). */
+		editDetails: z.boolean().default(false),
 	}),
+	tags: z.array(z.string()).default([]),
+	metadata: z.array(metadataEntrySchema).default([]),
+	/** The thumbnail image's name, or null for the placeholder. */
+	thumbnail: z.string().nullable().default(null),
+	updatedAt: z.number().default(0),
 	shares: z.array(person).optional(),
 	sections: z.array(sectionViewSchema),
 	/** Pages linking here, from sections the viewer can read (E5.8). */

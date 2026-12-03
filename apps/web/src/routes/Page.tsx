@@ -33,6 +33,8 @@ import {
 	addToCampaign,
 	campaignChoicesQuery,
 	createSection,
+	deleteSection,
+	imageUrl,
 	moveHome,
 	moveSection,
 	pageQuery,
@@ -43,9 +45,12 @@ import {
 	shareCandidatesQuery,
 	unshare,
 	updateSection,
+	uploadImage,
 } from "../lib/pages.ts";
 import { CommandError } from "../lib/realtime.ts";
 import { NotFound } from "./NotFound.tsx";
+import { PageDetailsEditor, PageSummaryBlock } from "./PageDetails.tsx";
+import { WikiSearchBar } from "./WikiSearch.tsx";
 
 /**
  * A wiki page as this viewer may read it (E5.1, E6). The campaign in the address is the
@@ -74,8 +79,11 @@ function PageBody({ campaignId, page }: { campaignId: string; page: PageView }) 
 	const ref: ResourceRef = { campaignId, kind: "pages", id: page.id };
 	return (
 		<article>
+			<WikiSearchBar campaignId={campaignId} />
 			<h1>{page.title}</h1>
 			<HiddenMark hidden={page.hidden} />
+			<PageSummaryBlock campaignId={campaignId} page={page} />
+			{page.rights.editDetails && <PageDetailsEditor campaignId={campaignId} page={page} />}
 			<p className="muted">
 				{t("page.campaigns", { names: page.campaigns.map((c) => c.name).join(", ") })}
 			</p>
@@ -139,12 +147,23 @@ function Markdown({
 	markdown,
 	links,
 	campaignId,
+	pageId,
 }: {
 	markdown: string;
 	links: LinkTargets;
 	campaignId: string;
+	pageId: string;
 }) {
-	return <div>{renderMarkdown(markdown, { campaignId, links, Link: MarkdownLink })}</div>;
+	return (
+		<div>
+			{renderMarkdown(markdown, {
+				campaignId,
+				links,
+				Link: MarkdownLink,
+				imageUrl: (name) => imageUrl(campaignId, pageId, name),
+			})}
+		</div>
+	);
 }
 
 /** Preview links resolve against the readable pages of the current campaign. */
@@ -192,6 +211,20 @@ function SectionEditor(props: EditorProps) {
 	};
 	const [hidden, setHidden] = useState(false);
 	const links = usePreviewLinks(props.campaignId, props.page);
+	const logger = useLogger();
+	const file = useRef<HTMLInputElement>(null);
+	const [insert, setInsert] = useState<{ text: string; n: number }>();
+	// Uploading inserts `![[name]]` at the cursor; the image belongs to the page (E5.9).
+	const upload = useMutation({
+		mutationFn: (picked: File) =>
+			uploadImage(
+				props.campaignId,
+				props.page.id,
+				picked,
+				logger.action("wiki.image_upload_started", { pageId: props.page.id }),
+			),
+		onSuccess: ({ name }) => setInsert({ text: `![[${name}]]`, n: Date.now() }),
+	});
 	const pages = useQuery(pagesQuery(props.campaignId));
 	return (
 		<section aria-label={props.heading} className="card">
@@ -211,15 +244,39 @@ function SectionEditor(props: EditorProps) {
 				</Checkbox>
 			)}
 			<div className="editor-grid">
-				<MarkdownEditor
-					label={t("page.markdown")}
-					value={markdown}
-					onChange={setMarkdown}
-					pageTitles={(pages.data ?? []).map((p) => p.title)}
-				/>
+				<div>
+					<MarkdownEditor
+						label={t("page.markdown")}
+						value={markdown}
+						onChange={setMarkdown}
+						pageTitles={(pages.data ?? []).map((p) => p.title)}
+						insert={insert}
+					/>
+					<Button onPress={() => file.current?.click()} isPending={upload.isPending}>
+						{t("page.uploadImage")}
+					</Button>
+					<input
+						ref={file}
+						type="file"
+						accept="image/png,image/jpeg,image/webp,image/gif"
+						hidden
+						aria-label={t("page.imageFile")}
+						onChange={(event) => {
+							const picked = event.currentTarget.files?.[0];
+							if (picked !== undefined) upload.mutate(picked);
+							event.currentTarget.value = "";
+						}}
+					/>
+					{upload.isError && <ErrorMessage error={upload.error} />}
+				</div>
 				<section aria-label={t("page.preview")} className="preview">
 					<h4>{t("page.preview")}</h4>
-					<Markdown markdown={markdown} links={links} campaignId={props.campaignId} />
+					<Markdown
+						markdown={markdown}
+						links={links}
+						campaignId={props.campaignId}
+						pageId={props.page.id}
+					/>
 				</section>
 			</div>
 			{props.error !== null && props.error !== undefined && <ErrorMessage error={props.error} />}
@@ -374,6 +431,15 @@ function Section({
 			void realtime.command(WIKI_DRAFT, { ...ref, ...content }).catch(() => undefined);
 		}, 1000);
 	};
+	const remove = useMutation({
+		mutationFn: () =>
+			deleteSection(
+				campaignId,
+				section.id,
+				logger.action("wiki.section_delete_confirmed", { sectionId: section.id }),
+			),
+		onSettled: () => void refresh(),
+	});
 	const forceUnlock = useMutation({
 		mutationFn: () => realtime.command(WIKI_FORCE_UNLOCK, ref),
 		onSettled: () => void refresh(),
@@ -447,6 +513,17 @@ function Section({
 				{section.rights.edit && lockedByOther === null && (
 					<Button onPress={() => void startEditing()}>{t("page.edit", { name: title })}</Button>
 				)}
+				{section.rights.delete && lockedByOther === null && (
+					<ConfirmButton
+						title={t("page.deleteSectionTitle", { name: title })}
+						body={t("page.deleteSectionBody")}
+						confirmLabel={t("page.deleteSection")}
+						onConfirm={() => remove.mutate()}
+						isPending={remove.isPending}
+					>
+						{t("page.deleteSectionFor", { name: title })}
+					</ConfirmButton>
+				)}
 				{section.rights.forceUnlock && (
 					<ConfirmButton
 						title={t("page.forceUnlockTitle", { username: lockedByOther?.username ?? "" })}
@@ -470,6 +547,7 @@ function Section({
 				)}
 			</div>
 			{move.isError && <ErrorMessage error={move.error} />}
+			{remove.isError && <ErrorMessage error={remove.error} />}
 			<ResourceControls
 				resource={{ campaignId, kind: "sections", id: section.id }}
 				label={title}
@@ -479,7 +557,12 @@ function Section({
 				shares={section.shares}
 				homeChoices={page.campaigns}
 			/>
-			<Markdown markdown={section.markdown} links={section.links} campaignId={campaignId} />
+			<Markdown
+				markdown={section.markdown}
+				links={section.links}
+				campaignId={campaignId}
+				pageId={page.id}
+			/>
 		</section>
 	);
 }

@@ -1,6 +1,6 @@
 import { type LinkTargets, sectionSlug, titleKeyOf, WIKI_LINK_PATTERN } from "@arathos/shared";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
-import type { Link, PhrasingContent, Root, Text } from "mdast";
+import type { Image, Link, PhrasingContent, Root, Text } from "mdast";
 import type { ComponentProps, ReactNode } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import rehypeSanitize from "rehype-sanitize";
@@ -29,6 +29,8 @@ export interface RenderOptions {
 	links: LinkTargets;
 	/** Renders links inside the app (client-side navigation) and marks missing ones. */
 	Link: (props: ComponentProps<"a"> & { missing: boolean }) => ReactNode;
+	/** Where `![[name]]` images of this page load from; without it they stay as text. */
+	imageUrl?: (name: string) => string;
 }
 
 /** Turns `[[Title]]` and `[[Title#Section]]` in text into links (never inside code). */
@@ -42,8 +44,17 @@ function remarkWikiLinks(options: RenderOptions) {
 				const title = (match[1] ?? "").trim();
 				if (title === "") continue;
 				const section = match[2]?.trim() || undefined;
-				const start = match.index ?? 0;
+				const matchStart = match.index ?? 0;
+				const embed = node.value[matchStart - 1] === "!" && options.imageUrl !== undefined;
+				// An embed's "!" belongs to it, not to the text before.
+				const start = embed ? matchStart - 1 : matchStart;
 				if (start > last) parts.push({ type: "text", value: node.value.slice(last, start) });
+				if (embed && options.imageUrl !== undefined) {
+					const image: Image = { type: "image", url: options.imageUrl(title), alt: title };
+					parts.push(image);
+					last = matchStart + match[0].length;
+					continue;
+				}
 				const target = options.links[titleKeyOf(title)];
 				const link: Link = {
 					type: "link",
@@ -56,7 +67,7 @@ function remarkWikiLinks(options: RenderOptions) {
 					],
 				};
 				parts.push(link);
-				last = start + match[0].length;
+				last = matchStart + match[0].length;
 			}
 			if (parts.length === 0) return;
 			if (last < node.value.length) parts.push({ type: "text", value: node.value.slice(last) });

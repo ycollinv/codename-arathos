@@ -4,6 +4,7 @@ import {
 	type CampaignChoicesResponse,
 	createPageRequestSchema,
 	createSectionRequestSchema,
+	IMAGE_MAX_BYTES,
 	type ListPagesResponse,
 	moveHomeRequestSchema,
 	moveSectionRequestSchema,
@@ -12,10 +13,12 @@ import {
 	type ShareCandidatesResponse,
 	setVisibilityRequestSchema,
 	shareRequestSchema,
+	updatePageDetailsRequestSchema,
 	updateSectionRequestSchema,
 } from "@arathos/shared";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { WikiImages } from "../wiki/images.ts";
 import type { SectionLocks } from "../wiki/locks.ts";
 import type { PageService, ResourceKind } from "../wiki/pages.ts";
 import { AppError } from "./errors.ts";
@@ -27,8 +30,12 @@ import { type AppEnv, currentAuth, requireAdmin, requireUser } from "./session.t
  * and the admin's `/api/admin/pages/*` (E1.8). The campaign in the path is the current
  * campaign (ADR 0020).
  */
-export function pageRoutes(deps: { pages: PageService; locks: SectionLocks }): Hono<AppEnv> {
-	const { pages, locks } = deps;
+export function pageRoutes(deps: {
+	pages: PageService;
+	locks: SectionLocks;
+	images: WikiImages;
+}): Hono<AppEnv> {
+	const { pages, locks, images } = deps;
 	const routes = new Hono<AppEnv>();
 	routes.use("/campaigns/*", requireUser);
 
@@ -125,6 +132,61 @@ export function pageRoutes(deps: { pages: PageService; locks: SectionLocks }): H
 		pages.addToCampaign(c.req.param("campaignId"), c.req.param("id"), me(c), campaignId);
 		return c.body(null, 204);
 	});
+
+	routes.patch("/campaigns/:campaignId/pages/:id", async (c) => {
+		const changes = await readJson(c, updatePageDetailsRequestSchema);
+		pages.updateDetails(c.req.param("campaignId"), c.req.param("id"), me(c), changes);
+		return c.body(null, 204);
+	});
+
+	routes.delete("/campaigns/:campaignId/pages/:id", (c) => {
+		pages.deletePage(c.req.param("campaignId"), c.req.param("id"), me(c));
+		return c.body(null, 204);
+	});
+
+	routes.delete("/campaigns/:campaignId/sections/:id", (c) => {
+		pages.deleteSection(c.req.param("campaignId"), c.req.param("id"), me(c));
+		return c.body(null, 204);
+	});
+
+	routes.post(
+		"/campaigns/:campaignId/pages/:id/images",
+		bodyLimit({
+			maxSize: IMAGE_MAX_BYTES + 64 * 1024,
+			onError: () => {
+				throw new AppError("common.payload_too_large");
+			},
+		}),
+		async (c) => {
+			const form = await c.req.formData().catch(() => undefined);
+			const file = form?.get("file");
+			if (!(file instanceof File)) throw new AppError("common.validation_failed");
+			const result = await images.upload(c.req.param("campaignId"), c.req.param("id"), me(c), {
+				bytes: new Uint8Array(await file.arrayBuffer()),
+				name: file.name,
+			});
+			return c.json(result, 201);
+		},
+	);
+
+	routes.get("/campaigns/:campaignId/pages/:id/images/:name", (c) => {
+		const { file, mime } = images.read(
+			c.req.param("campaignId"),
+			c.req.param("id"),
+			c.req.param("name"),
+			me(c),
+		);
+		return c.body(file.stream(), 200, {
+			"Content-Type": mime,
+			// Who may see it depends on the viewer, so nothing shared may cache it.
+			"Cache-Control": "private, no-cache",
+			"X-Content-Type-Options": "nosniff",
+		});
+	});
+
+	routes.get("/campaigns/:campaignId/search", (c) =>
+		c.json({ results: pages.search(c.req.param("campaignId"), me(c), c.req.query("q") ?? "") }),
+	);
 
 	routes.get("/admin/pages", requireAdmin, (c) =>
 		c.json<AdminPagesResponse>({ pages: pages.adminList() }),
