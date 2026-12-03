@@ -284,11 +284,9 @@ img {
 	margin: 0;
 	font-size: var(--text-sm);
 	color: var(--color-text-muted);
-	opacity: 0.6;
 }
 .display-indicator.away {
 	color: var(--color-danger);
-	opacity: 1;
 }
 
 /* Dashboards (E8.5): grid panels on wide screens, one column on phones. */

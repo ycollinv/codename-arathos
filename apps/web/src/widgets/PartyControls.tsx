@@ -129,7 +129,6 @@ function AddEntry({ campaignId, widgetId }: { campaignId: string; widgetId: stri
 	return (
 		<>
 			<Form
-				role="search"
 				onSubmit={(event) => {
 					event.preventDefault();
 					setQuery(formValues(event.currentTarget, "q").q);

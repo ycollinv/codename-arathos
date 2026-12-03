@@ -1,0 +1,38 @@
+# k6 load test (story E13.1): ten people at one table with live WebSockets. Runs before
+# each release (on the release-please pull request) and on demand.
+name: Load test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: [".release-please-manifest.json"]
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: k6, 10 users
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Start the app
+        run: |
+          bun run build
+          cd e2e && (bun server.ts > server.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/api/health && break; sleep 1; done
+
+      - uses: grafana/setup-k6-action@v1
+
+      - name: Run k6
+        run: k6 run e2e/load/table.js

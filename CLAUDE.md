@@ -50,6 +50,7 @@ packages/shared     Zod schemas, protocol types, error codes
 packages/widgets/*  one package per widget (@arathos/widget-<name>)
 scripts/            repository scripts (dev runner, commit message check, smoke test)
 deploy/             deployment files (Tailscale Funnel config); Dockerfile and compose.yaml at the root
+e2e/                Playwright end-to-end and axe tests, k6 load test (ADR 0032)
 docs/adr/           architecture decision records
 ```
 
@@ -85,6 +86,8 @@ Run from the repository root:
 | `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                                                           |
 | `bun run test`                      | All tests with coverage                                                             |
 | `bun run build`                     | Build the apps                                                                      |
+| `bun run e2e`                       | Build, then Playwright end-to-end and axe tests (`E2E_CHROME=1`: installed Chrome)  |
+| `bun run e2e:server`                | Build, then the seeded app on :4173, for `k6 run e2e/load/table.js`                 |
 
 ## Code style
 

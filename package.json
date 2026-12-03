@@ -6,7 +6,8 @@
 	"workspaces": [
 		"apps/*",
 		"packages/*",
-		"packages/widgets/*"
+		"packages/widgets/*",
+		"e2e"
 	],
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",
@@ -22,6 +23,8 @@
 		"lint:fix": "biome check --write .",
 		"test": "cd scripts && bun test --coverage && cd .. && bun run --filter '*' test",
 		"build": "bun run --filter '*' build",
+		"e2e": "bun run build && bun run --filter @arathos/e2e e2e",
+		"e2e:server": "bun run build && cd e2e && bun server.ts",
 		"check": "bun run typecheck && bun run lint && bun run test && bun run build",
 		"start": "bun apps/server/src/index.ts",
 		"create-admin": "bun apps/server/src/cli/create-admin.ts"
