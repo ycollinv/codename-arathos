@@ -109,9 +109,8 @@ export class WikiImages {
 		return { file: Bun.file(this.pathOf(image.hash)), mime: image.mime };
 	}
 
-	/** The file of an image on the display view (E9.2); 404 otherwise. */
-	readForDisplay(sectionId: string, name: string) {
-		const image = this.deps.pages.displayImage(sectionId, name);
+	/** The file of an image a widget may show (E9.2, E9.4), already checked by the caller. */
+	fileOf(image: { hash: string; mime: string }) {
 		return { file: Bun.file(this.pathOf(image.hash)), mime: image.mime };
 	}
 

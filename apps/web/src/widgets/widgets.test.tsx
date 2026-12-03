@@ -210,7 +210,7 @@ describe("on the display view (E9.1, E9.2)", () => {
 						},
 					},
 					{ id: "w2", type: "wiki", number: 2, view: { section: null } },
-					{ id: "p1", type: "party", number: 1, view: {} },
+					{ id: "p1", type: "combat-tracker", number: 1, view: {} },
 				],
 				layout: [
 					{ i: "r1", x: 0, y: 0, w: 0.3, h: 0.3 },
@@ -235,6 +235,117 @@ describe("on the display view (E9.1, E9.2)", () => {
 		expect(within(canvas).getByRole("region", { name: "Wiki 2" }).textContent).toBe(
 			"Nothing to show yet.",
 		);
-		expect(within(canvas).getByRole("region", { name: "Party" }).textContent).toBe("Party");
+		expect(within(canvas).getByRole("region", { name: "Combat tracker" }).textContent).toBe(
+			"Combat tracker",
+		);
+	});
+});
+
+describe("the party (E9.4)", () => {
+	const party = (entries: object[]) => ({
+		id: "w9",
+		type: "party",
+		number: 1,
+		enabled: true,
+		showOnPlayer: true,
+		view: { entries },
+	});
+	const mira = { id: "e1", top: "Mira", left: "", bottomRight: "HP 12", thumbnail: true };
+
+	test("anyone at the table adds pages, edits fields and removes entries", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1": () => json(campaign("player")),
+			"GET /api/campaigns/c1/session": () => json({ role: "player", live: true, joined: true }),
+			"GET /api/campaigns/c1/dashboard": () =>
+				json({
+					role: "player",
+					widgets: [{ id: "w9", type: "party", number: 1, view: { entries: [mira] } }],
+					layout: [],
+				}),
+			"GET /api/campaigns/c1/search?q=tor": () =>
+				json({
+					results: [
+						{
+							pageId: "p2",
+							pageTitle: "Torvin",
+							campaignId: "c1",
+							sectionId: null,
+							sectionTitle: null,
+							snippet: "",
+						},
+					],
+				}),
+		});
+		renderApp("/campaigns/c1/game");
+		const socket = await act(() =>
+			liveSocket(player.id, { "widget.party.add": { entryId: "e2" } }),
+		);
+		const grid = await screen.findByRole("region", { name: "Your dashboard" });
+		const entry = await within(grid).findByRole("listitem", { name: "Mira" });
+		expect(entry.querySelector("img")?.getAttribute("src")).toContain("/widgets/w9/images/e1");
+		const hp = within(entry).getByRole("textbox", { name: "Bottom right of Mira" });
+		expect((hp as HTMLInputElement).value).toBe("HP 12");
+		await userEvent.clear(hp);
+		await userEvent.type(hp, "HP 9{Enter}");
+		await userEvent.type(within(grid).getByLabelText("Find a page to add"), "tor");
+		await userEvent.click(within(grid).getByRole("button", { name: "Search" }));
+		await userEvent.click(await within(grid).findByRole("button", { name: "Add Torvin" }));
+		await userEvent.click(within(entry).getByRole("button", { name: "Remove Mira" }));
+		await waitFor(() =>
+			expect(commands(socket)).toEqual([
+				[
+					"widget.party.edit",
+					{ campaignId: "c1", widgetId: "w9", entryId: "e1", field: "bottomRight", text: "HP 9" },
+				],
+				["widget.party.add", { campaignId: "c1", widgetId: "w9", pageId: "p2" }],
+				["widget.party.remove", { campaignId: "c1", widgetId: "w9", entryId: "e1" }],
+			]),
+		);
+	});
+
+	test("an empty party says so, and entries without a thumbnail get the placeholder", async () => {
+		dmRoutes([party([])]);
+		renderApp("/campaigns/c1/game");
+		expect(await screen.findByText("No one in the party yet. Add a page below.")).toBeTruthy();
+	});
+
+	test("on the display: thumbnails through the room code, the three fields around them", async () => {
+		fakeApi({ "GET /api/display/check/K7MQ2X": () => noContent() });
+		renderApp("/display/K7MQ2X");
+		await waitFor(() =>
+			expect(FakeSocket.instances.some((s) => s.url.includes("/display/"))).toBe(true),
+		);
+		act(() =>
+			FakeSocket.last.receive({
+				type: "display.view",
+				widgets: [
+					{
+						id: "w9",
+						type: "party",
+						number: 1,
+						view: {
+							entries: [mira, { ...mira, id: "e2", top: "Torvin", thumbnail: false }],
+						},
+					},
+					{ id: "w8", type: "party", number: 2, view: { entries: [] } },
+				],
+				layout: [
+					{ i: "w9", x: 0, y: 0, w: 0.5, h: 0.5 },
+					{ i: "w8", x: 0.5, y: 0, w: 0.5, h: 0.5 },
+				],
+			} as never),
+		);
+		const canvas = await screen.findByRole("region", { name: "Widgets" });
+		const shown = within(canvas).getByRole("region", { name: "Party" });
+		expect(shown.textContent).toContain("Mira");
+		expect(shown.textContent).toContain("HP 12");
+		expect([...shown.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual([
+			"/api/display/images/K7MQ2X/w9/e1",
+		]);
+		expect(shown.querySelectorAll(".thumbnail-placeholder").length).toBe(1);
+		expect(within(canvas).getByRole("region", { name: "Party 2" }).textContent).toBe(
+			"The party is empty.",
+		);
 	});
 });

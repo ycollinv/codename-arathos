@@ -15,6 +15,12 @@ import {
 	WIDGETS_CHANGED,
 	type WidgetType,
 } from "@arathos/shared";
+import {
+	PARTY_MAX_ENTRIES,
+	type PartyField,
+	type PartyState,
+	partyStateSchema,
+} from "@arathos/widget-party";
 import { type WikiState, wikiStateSchema } from "@arathos/widget-wiki";
 import { and, eq, like, max, sql } from "drizzle-orm";
 import type { CampaignService } from "../campaigns/service.ts";
@@ -136,6 +142,7 @@ export class WidgetService {
 	 * those who can read it (E9.2); the room code needs nothing beyond the session's own view.
 	 */
 	private controlView(row: Row, campaignId: string, userId: string): unknown {
+		if (row.type === "party") return this.partyView(row);
 		if (row.type !== "wiki") return {};
 		const state = wikiState(row);
 		const content =
@@ -160,6 +167,7 @@ export class WidgetService {
 	/** A widget as the display view shows it: the display is its own principal (spec). */
 	private displayWidgetView(row: Row): unknown {
 		if (row.type === "room-code") return { code: this.liveCode(row.campaignId) };
+		if (row.type === "party") return this.partyView(row);
 		if (row.type !== "wiki") return {};
 		const { current } = wikiState(row);
 		const content = current === null ? undefined : this.pages.sectionContent(current.sectionId);
@@ -177,12 +185,56 @@ export class WidgetService {
 		};
 	}
 
-	/** An image of the section a wiki widget shows on this campaign's display (E9.2). */
-	displayImageSection(campaignId: string, widgetId: string): string {
+	/**
+	 * Party view (E9.4): the same for everyone at the table and the display, because adding
+	 * an entry shares its thumbnail and texts. Page ids stay on the server.
+	 */
+	private partyView(row: Row): unknown {
+		return {
+			entries: partyState(row).entries.map((entry) => ({
+				id: entry.id,
+				top: entry.top,
+				left: entry.left,
+				bottomRight: entry.bottomRight,
+				thumbnail: this.pages.thumbnailImage(entry.pageId) !== undefined,
+			})),
+		};
+	}
+
+	/**
+	 * An image a widget shows on this campaign's display: for a wiki widget, the section's
+	 * thumbnail or embedded images (E9.2); for the party, an entry's thumbnail, by entry id
+	 * (E9.4). Only enabled widgets show anything.
+	 */
+	displayImage(campaignId: string, widgetId: string, name: string) {
 		const row = this.rows(campaignId).find((r) => r.id === widgetId && r.enabled);
-		const current = row?.type === "wiki" ? wikiState(row).current : null;
+		if (row === undefined) throw new AppError("common.not_found");
+		return this.imageOf(row, name);
+	}
+
+	/** An entry's thumbnail for someone who sees the party widget on their dashboard (E9.4). */
+	widgetImage(campaignId: string, userId: string, widgetId: string, name: string) {
+		const row = this.rows(campaignId).find((r) => r.id === widgetId);
+		const role = this.campaigns.roleOf(campaignId, userId);
+		const sees =
+			row !== undefined &&
+			row.type === "party" &&
+			(role === "dm" ||
+				(role === "player" && this.isAtTable(campaignId, userId) && onPlayerDashboard(row)));
+		if (!sees || row === undefined) throw new AppError("common.not_found");
+		return this.imageOf(row, name);
+	}
+
+	private imageOf(row: Row, name: string) {
+		if (row.type === "party") {
+			const entry = partyState(row).entries.find((e) => e.id === name);
+			const image = entry === undefined ? undefined : this.pages.thumbnailImage(entry.pageId);
+			if (image === undefined) throw new AppError("common.not_found");
+			return image;
+		}
+		const current = row.type === "wiki" ? wikiState(row).current : null;
 		if (current === null) throw new AppError("common.not_found");
-		return current.sectionId;
+		return this.pages.displayImage(current.sectionId, name);
 	}
 
 	// --- Wiki widget commands (E9.2) --------------------------------------------------------
@@ -193,7 +245,7 @@ export class WidgetService {
 	 * pinned one. The section's visibility doesn't change.
 	 */
 	wikiSend(campaignId: string, userId: string, widgetId: string, sectionId: string): void {
-		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		const { row, dm } = this.target(campaignId, userId, widgetId, "wiki");
 		const state = wikiState(row);
 		if (!dm && state.pinned) throw new AppError("widget.pinned");
 		if (this.pages.readableSection(campaignId, sectionId, userId) === undefined) {
@@ -207,7 +259,7 @@ export class WidgetService {
 
 	/** DMs clear a wiki widget (E9.2). */
 	wikiClear(campaignId: string, userId: string, widgetId: string): void {
-		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		const { row, dm } = this.target(campaignId, userId, widgetId, "wiki");
 		if (!dm) throw new AppError("common.forbidden");
 		this.saveState(row.id, { ...wikiState(row), current: null });
 		this.logger.info({ campaignId, widgetId }, "widget.wiki.cleared");
@@ -216,33 +268,83 @@ export class WidgetService {
 
 	/** DMs pin a wiki widget so players can't replace its content, or unpin it (E9.2). */
 	wikiPin(campaignId: string, userId: string, widgetId: string, pinned: boolean): void {
-		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		const { row, dm } = this.target(campaignId, userId, widgetId, "wiki");
 		if (!dm) throw new AppError("common.forbidden");
 		this.saveState(row.id, { ...wikiState(row), pinned });
 		this.logger.info({ campaignId, widgetId, pinned }, "widget.wiki.pinned");
 		this.changed(campaignId);
 	}
 
+	// --- Party commands (E9.4) ---------------------------------------------------------------
+
+	/** Anyone at the table adds an entry for a page they can read; its title fills the top. */
+	partyAdd(campaignId: string, userId: string, widgetId: string, pageId: string): string {
+		const { row } = this.target(campaignId, userId, widgetId, "party");
+		const page = this.pages.readablePage(campaignId, pageId, userId);
+		if (page === undefined) throw new AppError("common.not_found");
+		const state = partyState(row);
+		if (state.entries.length >= PARTY_MAX_ENTRIES) throw new AppError("widget.full");
+		const id = crypto.randomUUID();
+		const entry = { id, pageId, top: page.title.slice(0, 200), left: "", bottomRight: "" };
+		this.saveState(row.id, { entries: [...state.entries, entry] });
+		this.logger.info({ campaignId, widgetId, entryId: id }, "widget.party.added");
+		this.changed(campaignId);
+		return id;
+	}
+
+	partyRemove(campaignId: string, userId: string, widgetId: string, entryId: string): void {
+		const { row } = this.target(campaignId, userId, widgetId, "party");
+		const state = partyState(row);
+		if (!state.entries.some((e) => e.id === entryId)) throw new AppError("common.not_found");
+		this.saveState(row.id, { entries: state.entries.filter((e) => e.id !== entryId) });
+		this.logger.info({ campaignId, widgetId, entryId }, "widget.party.removed");
+		this.changed(campaignId);
+	}
+
+	/** Anyone at the table edits any field of any entry; the wiki never changes (E9.4). */
+	partyEdit(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		entryId: string,
+		field: PartyField,
+		text: string,
+	): void {
+		const { row } = this.target(campaignId, userId, widgetId, "party");
+		const state = partyState(row);
+		if (!state.entries.some((e) => e.id === entryId)) throw new AppError("common.not_found");
+		this.saveState(row.id, {
+			entries: state.entries.map((e) => (e.id === entryId ? { ...e, [field]: text } : e)),
+		});
+		this.logger.info({ campaignId, widgetId, entryId, field }, "widget.party.edited");
+		this.changed(campaignId);
+	}
+
 	/**
-	 * A page or its sections changed: widgets showing it refresh, so edits appear live and
-	 * deleted sections clear (E9.2).
+	 * A page or its sections changed: widgets showing it refresh, so edits appear live,
+	 * deleted sections clear (E9.2) and party thumbnails follow their page (E9.4).
 	 */
 	pageChanged(pageId: string): void {
 		const rows = this.db
 			.select()
 			.from(widgetInstances)
-			.where(and(eq(widgetInstances.type, "wiki"), like(widgetInstances.state, `%${pageId}%`)))
+			.where(like(widgetInstances.state, `%${pageId}%`))
 			.all();
-		const campaignIds = new Set(
-			rows.filter((row) => wikiState(row).current?.pageId === pageId).map((r) => r.campaignId),
-		);
+		const shows = (row: Row) =>
+			row.type === "wiki"
+				? wikiState(row).current?.pageId === pageId
+				: row.type === "party" && partyState(row).entries.some((e) => e.pageId === pageId);
+		const campaignIds = new Set(rows.filter(shows).map((r) => r.campaignId));
 		for (const campaignId of campaignIds) this.changed(campaignId);
 	}
 
-	/** A wiki widget the user may send to; 404 for anything else. */
-	private wikiTarget(campaignId: string, userId: string, widgetId: string) {
+	/**
+	 * A widget of this type the user may act on; 404 for anything else. DMs act on any of
+	 * the campaign's; players only on those on their dashboard while at the table.
+	 */
+	private target(campaignId: string, userId: string, widgetId: string, type: WidgetType) {
 		const role = this.campaigns.roleOf(campaignId, userId);
-		const row = this.rows(campaignId).find((r) => r.id === widgetId && r.type === "wiki");
+		const row = this.rows(campaignId).find((r) => r.id === widgetId && r.type === type);
 		const dm = role === "dm";
 		const allowed =
 			row !== undefined &&
@@ -251,7 +353,7 @@ export class WidgetService {
 		return { row, dm };
 	}
 
-	private saveState(widgetId: string, state: WikiState): void {
+	private saveState(widgetId: string, state: WikiState | PartyState): void {
 		this.db
 			.update(widgetInstances)
 			.set({ state: JSON.stringify(state) })
@@ -606,4 +708,15 @@ function wikiState(row: Row): WikiState {
 		// Fall through to the empty state.
 	}
 	return { current: null, pinned: false };
+}
+
+/** A party widget's state; anything unreadable counts as empty. */
+function partyState(row: Row): PartyState {
+	try {
+		const parsed = partyStateSchema.safeParse(JSON.parse(row.state));
+		if (parsed.success) return parsed.data;
+	} catch {
+		// Fall through to the empty state.
+	}
+	return { entries: [] };
 }

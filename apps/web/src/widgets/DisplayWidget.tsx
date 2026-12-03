@@ -1,10 +1,12 @@
 import type { WidgetType } from "@arathos/shared";
+import { partyViewSchema } from "@arathos/widget-party";
 import { roomCodeDisplayViewSchema } from "@arathos/widget-room-code";
 import { wikiDisplayViewSchema } from "@arathos/widget-wiki";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { renderMarkdown } from "../lib/markdown.tsx";
 import { widgetName } from "../lib/widget-name.ts";
+import { PartyEntry } from "./PartyEntry.tsx";
 
 const enc = encodeURIComponent;
 /** Images on the display view load through the room code and the widget (ADR 0029). */
@@ -64,6 +66,24 @@ export function DisplayWidget({
 			</article>
 		);
 	}
-	// Party and combat tracker arrive in milestones 5.2 and 5.3.
+	if (widget.type === "party") {
+		const view = partyViewSchema.safeParse(widget.view);
+		const entries = view.success ? view.data.entries : [];
+		if (entries.length === 0) return <p className="muted">{t("party.empty")}</p>;
+		return (
+			<ul className="party-entries">
+				{entries.map((entry) => (
+					<li key={entry.id}>
+						<PartyEntry
+							entry={entry}
+							imageUrl={displayImageUrl(code, widget.id, entry.id)}
+							field={(field) => entry[field]}
+						/>
+					</li>
+				))}
+			</ul>
+		);
+	}
+	// The combat tracker arrives in milestone 5.3.
 	return <p className="muted">{widgetName(t, widget)}</p>;
 }

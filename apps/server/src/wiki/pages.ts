@@ -663,6 +663,21 @@ export class PageService {
 		return this.sectionContent(sectionId);
 	}
 
+	/** A page the viewer can read through this campaign, for widgets (E9.4); else undefined. */
+	readablePage(campaignId: string, pageId: string, userId: string): Page | undefined {
+		try {
+			return this.readable(campaignId, pageId, this.viewer(userId)).page;
+		} catch {
+			return undefined;
+		}
+	}
+
+	/** A page's thumbnail image, if it has one (E9.4). */
+	thumbnailImage(pageId: string) {
+		const page = this.db.select().from(pages).where(eq(pages.id, pageId)).get();
+		return page?.thumbnailHash == null ? undefined : this.image(pageId, page.thumbnailHash);
+	}
+
 	/** A section and its page as they are, for the display view (ADR 0029); undefined if gone. */
 	sectionContent(sectionId: string) {
 		const section = this.db.select().from(sections).where(eq(sections.id, sectionId)).get();
