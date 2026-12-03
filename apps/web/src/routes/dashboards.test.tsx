@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { completeLayout, inReadingOrder } from "../components/DashboardGrid.tsx";
 import { fakeApi, json, noContent, player, signedInAs } from "../test/fake-api.ts";
 import { renderApp } from "../test/render-app.tsx";
+import { clamp } from "./DisplayEditor.tsx";
 
 const campaign = { id: "c1", name: "Ashfall", role: "dm", live: false };
 const notLive = { role: "dm", live: false, code: null, members: [], displays: [] };
@@ -33,7 +34,7 @@ function dmApi(
 		...extra,
 	});
 }
-const empty = { widgets: [], layouts: { dm: [], player: [] } };
+const empty = { widgets: [], layouts: { dm: [], player: [], display: [] } };
 
 describe("the DM's widgets (E8.2–E8.4)", () => {
 	test("a DM adds widgets from the MVP list", async () => {
@@ -65,7 +66,7 @@ describe("the DM's widgets (E8.2–E8.4)", () => {
 					widget("w2", "party", { number: 2 }),
 					widget("w3", "room-code"),
 				],
-				layouts: { dm: [place("w1"), place("w2", 4)], player: [] },
+				layouts: { dm: [place("w1"), place("w2", 4)], player: [], display: [] },
 			},
 			{
 				"PATCH /api/campaigns/c1/widgets/w2": () => noContent(),
@@ -116,7 +117,7 @@ describe("the DM's widgets (E8.2–E8.4)", () => {
 				widget("w2", "wiki"),
 				widget("w3", "combat-tracker", { showOnPlayer: true, enabled: false }),
 			],
-			layouts: { dm: [], player: [] },
+			layouts: { dm: [], player: [], display: [] },
 		});
 		renderApp("/campaigns/c1/game");
 		await userEvent.click(await screen.findByRole("tab", { name: "Player dashboard" }));
@@ -131,7 +132,10 @@ describe("the DM's widgets (E8.2–E8.4)", () => {
 
 	test("an arranged grid is saved shortly after it changes (E8.5)", async () => {
 		const api = dmApi(
-			{ widgets: [widget("w1", "party")], layouts: { dm: [place("w1", 10)], player: [] } },
+			{
+				widgets: [widget("w1", "party")],
+				layouts: { dm: [place("w1", 10)], player: [], display: [] },
+			},
 			{ "PUT /api/campaigns/c1/dashboard/layouts/dm": () => noContent() },
 		);
 		renderApp("/campaigns/c1/game");
@@ -140,6 +144,61 @@ describe("the DM's widgets (E8.2–E8.4)", () => {
 		await waitFor(() =>
 			expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ layout: [place("w1")] }),
 		);
+	});
+});
+
+describe("the display view editor (E8.6)", () => {
+	const spot = (i: string, x: number, y = 0) => ({ i, x, y, w: 0.3, h: 0.3 });
+
+	test("the DM layers and nudges widgets; every change is saved as fractions", async () => {
+		const state = {
+			widgets: [widget("w1", "party"), widget("w2", "wiki", { enabled: false })],
+			layouts: { dm: [], player: [], display: [spot("w1", 0), spot("w2", 0.3)] as object[] },
+		};
+		const api = dmApi(state, {
+			"GET /api/campaigns/c1/dashboard": () => json({ role: "dm", ...state }),
+			"PUT /api/campaigns/c1/display/layout": (call) => {
+				state.layouts.display = (call.body as { layout: object[] }).layout;
+				return noContent();
+			},
+		});
+		renderApp("/campaigns/c1/game");
+		await userEvent.click(await screen.findByRole("tab", { name: "Display view" }));
+		const preview = await screen.findByRole("region", { name: "Display view preview" });
+		const party = within(preview).getByRole("button", { name: "Party" });
+		expect(within(preview).getByRole("button", { name: /^Wiki\s*off$/ })).toBeTruthy();
+		expect(party.style.left).toBe("0%");
+		expect((screen.getByRole("button", { name: "Send back" }) as HTMLButtonElement).disabled).toBe(
+			true,
+		);
+
+		await userEvent.click(party);
+		expect(party.getAttribute("aria-pressed")).toBe("true");
+		await userEvent.click(screen.getByRole("button", { name: "Bring forward" }));
+		await waitFor(() =>
+			expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({
+				layout: [spot("w2", 0.3), spot("w1", 0)],
+			}),
+		);
+		// Arrow keys move it; it never leaves the canvas.
+		party.focus();
+		await userEvent.keyboard("{ArrowRight}{Shift>}{ArrowDown}{/Shift}{ArrowLeft}{ArrowLeft}");
+		await waitFor(() =>
+			expect(api.calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({
+				layout: [spot("w2", 0.3), { ...spot("w1", 0), y: 0.05 }],
+			}),
+		);
+	});
+
+	test("widgets added before there were places get one in free space", async () => {
+		dmApi({
+			widgets: [widget("w1", "party"), widget("w2", "wiki")],
+			layouts: { dm: [], player: [], display: [spot("w1", 0)] },
+		});
+		renderApp("/campaigns/c1/game");
+		await userEvent.click(await screen.findByRole("tab", { name: "Display view" }));
+		const preview = await screen.findByRole("region", { name: "Display view preview" });
+		expect(within(preview).getByRole("button", { name: "Wiki" }).style.left).toBe("30%");
 	});
 });
 
@@ -175,6 +234,13 @@ describe("the player dashboard (E8.1, E8.4, E11.5)", () => {
 		playerApi([], []);
 		renderApp("/campaigns/c1/game");
 		expect(await screen.findByText("Nothing here yet. Your DM chooses what appears.")).toBeTruthy();
+	});
+});
+
+describe("display helpers", () => {
+	test("places stay inside the canvas and above the minimum size", () => {
+		expect(clamp({ x: -0.2, y: 0.9, w: 0.01, h: 0.5 })).toEqual({ x: 0, y: 0.5, w: 0.05, h: 0.5 });
+		expect(clamp({ x: 0.123456, y: 0, w: 2, h: 1 })).toEqual({ x: 0, y: 0, w: 1, h: 1 });
 	});
 });
 

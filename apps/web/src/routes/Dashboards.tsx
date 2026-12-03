@@ -7,7 +7,6 @@ import {
 	type WidgetType,
 } from "@arathos/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import { useEffect, useRef, useState } from "react";
 import {
 	Button,
@@ -27,17 +26,17 @@ import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { DashboardGrid } from "../components/DashboardGrid.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
+import { widgetName } from "../lib/widget-name.ts";
 import { WIDGETS } from "../lib/widget-registry.ts";
 import {
 	addWidget,
 	dashboardQuery,
 	removeWidget,
+	SAVE_DELAY_MS,
 	saveLayout,
 	updateWidget,
 } from "../lib/widgets.ts";
-
-/** Layouts are saved this long after the last drag or resize. */
-export const SAVE_DELAY_MS = 400;
+import { DisplayEditor } from "./DisplayEditor.tsx";
 
 /**
  * The DM's widgets (E8.2–E8.5): add, turn on and off, choose what players get, and
@@ -89,6 +88,7 @@ export function Dashboards({ campaignId }: { campaignId: string }) {
 					<TabList aria-label={t("widgets.dashboards")}>
 						<Tab id="dm">{t("widgets.dmDashboard")}</Tab>
 						<Tab id="player">{t("widgets.playerDashboard")}</Tab>
+						<Tab id="display">{t("widgets.displayView")}</Tab>
 					</TabList>
 					<TabPanel id="dm">
 						<ArrangedGrid
@@ -103,6 +103,13 @@ export function Dashboards({ campaignId }: { campaignId: string }) {
 					</TabPanel>
 					<TabPanel id="player">
 						<PlayerArrangement campaignId={campaignId} view={view} />
+					</TabPanel>
+					<TabPanel id="display">
+						<DisplayEditor
+							campaignId={campaignId}
+							widgets={view.widgets}
+							saved={view.layouts.display}
+						/>
 					</TabPanel>
 				</Tabs>
 			)}
@@ -153,6 +160,7 @@ function ArrangedGrid({
 	children: (widget: DmWidget) => React.ReactNode;
 }) {
 	const logger = useLogger();
+	const queryClient = useQueryClient();
 	// While a change waits to be saved, it wins over what the server last sent.
 	const [draft, setDraft] = useState<DashboardLayout>();
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -164,7 +172,12 @@ function ArrangedGrid({
 				layout,
 				logger.action("dashboard.arranged", { campaignId, kind }),
 			),
-		onSettled: () => setDraft(undefined),
+		// Keep showing the change until the saved layout has been fetched back.
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({ queryKey: dashboardQuery(campaignId).queryKey });
+			setDraft(undefined);
+		},
+		onError: () => setDraft(undefined),
 	});
 	useEffect(() => () => clearTimeout(timer.current), []);
 	const byId = new Map(widgets.map((widget) => [widget.id, widget]));
@@ -302,10 +315,4 @@ export function PlayerDashboard({ campaignId }: { campaignId: string }) {
 			)}
 		</section>
 	);
-}
-
-/** "Party", or "Party 2" from the second one on. */
-function widgetName(t: TFunction, widget: { type: WidgetType; number: number }): string {
-	const type = t(`widgets.types.${widget.type}`);
-	return widget.number === 1 ? type : t("widgets.numbered", { type, number: widget.number });
 }

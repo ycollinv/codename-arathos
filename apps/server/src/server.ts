@@ -85,7 +85,9 @@ export async function startServer(
 		campaigns,
 		realtime,
 		isAtTable: liveSessions.isAtTable.bind(liveSessions),
+		onDisplayChange: liveSessions.refreshDisplays.bind(liveSessions),
 	});
+	liveSessions.setDisplayContent(widgets.displayView.bind(widgets));
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
