@@ -22,6 +22,8 @@ interface MarkdownEditorProps {
 	onChange: (value: string) => void;
 	/** Page titles to offer after `[[` (pages the viewer can read). */
 	pageTitles: readonly string[];
+	/** Text to insert at the cursor (such as `![[map.png]]`); a new `n` inserts again. */
+	insert?: { text: string; n: number } | undefined;
 }
 
 /** Offers page titles after `[[` (E5.8). */
@@ -41,7 +43,13 @@ export function wikiLinkCompletions(titles: () => readonly string[]) {
  * The section editor (E5.5): CodeMirror 6 with Markdown highlighting. The rendered preview
  * sits beside it (ADR 0021). Unstyled until the Figma pass.
  */
-export function MarkdownEditor({ label, value, onChange, pageTitles }: MarkdownEditorProps) {
+export function MarkdownEditor({
+	label,
+	value,
+	onChange,
+	pageTitles,
+	insert,
+}: MarkdownEditorProps) {
 	const { t } = useTranslation();
 	const labelId = useId();
 	const [ready, setReady] = useState(false);
@@ -85,6 +93,16 @@ export function MarkdownEditor({ label, value, onChange, pageTitles }: MarkdownE
 			view.current = null;
 		};
 	}, []);
+
+	useEffect(() => {
+		const editor = view.current;
+		if (insert === undefined || editor === null) return;
+		const at = editor.state.selection.main.head;
+		editor.dispatch({
+			changes: { from: at, insert: insert.text },
+			selection: { anchor: at + insert.text.length },
+		});
+	}, [insert]);
 
 	return (
 		<div>

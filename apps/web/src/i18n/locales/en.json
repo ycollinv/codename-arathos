@@ -106,7 +106,8 @@
 		"accountMenu": "Signed in as {{username}}",
 		"switchTo": "Switch to {{username}}",
 		"addAccount": "Add another account",
-		"admin": "Admin"
+		"admin": "Admin",
+		"wiki": "Wiki"
 	},
 	"fields": {
 		"username": "Username",
@@ -332,11 +333,65 @@
 		"forceUnlockFor": "Release the lock on {{name}}",
 		"forceUnlockTitle": "Release {{username}}'s lock?",
 		"forceUnlockBody": "{{username}} stops editing at once. Their unsaved text is kept as their private draft.",
-		"forceUnlock": "Release lock"
+		"forceUnlock": "Release lock",
+		"uploadImage": "Upload image",
+		"imageFile": "Image",
+		"deleteSectionFor": "Delete {{name}}",
+		"deleteSectionTitle": "Delete {{name}}?",
+		"deleteSectionBody": "The section is deleted for good. There is no undo.",
+		"deleteSection": "Delete for good"
 	},
 	"newPage": {
 		"title": "Create “{{title}}”?",
 		"body": "This page hasn't been created yet. Create it in this campaign?",
 		"create": "Create page"
+	},
+	"wiki": {
+		"title": "Wiki",
+		"noCampaigns": "Join or create a campaign to start its wiki.",
+		"currentCampaign": "Campaign",
+		"recent": "Recently updated",
+		"allPages": "All pages",
+		"tag": "Tag",
+		"allTags": "All tags",
+		"sort": "Sort by",
+		"byTitle": "Title",
+		"byUpdate": "Last update",
+		"updated": "· updated {{when}}",
+		"newPage": "New page"
+	},
+	"search": {
+		"label": "Search the wiki",
+		"submit": "Search",
+		"title": "Search: {{query}}",
+		"none": "Nothing found.",
+		"results": "Results",
+		"inSection": "{{page}} › {{section}}"
+	},
+	"details": {
+		"noThumbnail": "No thumbnail",
+		"thumbnailOf": "Thumbnail of {{title}}",
+		"tags": "Tags",
+		"metadata": "Details",
+		"edit": "Edit page details",
+		"uploadThumbnail": "Upload thumbnail",
+		"replaceThumbnail": "Replace thumbnail",
+		"removeThumbnail": "Remove thumbnail",
+		"thumbnailFile": "Thumbnail image",
+		"deletePage": "Delete page {{title}}",
+		"deleteTitle": "Delete “{{title}}”?",
+		"deleteBody": "The page and all its sections are deleted for good, in every campaign. There is no undo.",
+		"delete": "Delete for good",
+		"title": "Title",
+		"removeTag": "Remove tag {{tag}}",
+		"newTag": "New tag",
+		"addTag": "Add tag",
+		"entry": "Detail {{n}}",
+		"key": "Name",
+		"value": "Value",
+		"up": "Move up",
+		"down": "Move down",
+		"removeEntry": "Remove",
+		"addEntry": "Add a detail"
 	}
 }

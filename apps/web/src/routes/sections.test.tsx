@@ -9,7 +9,14 @@ import { renderApp } from "../test/render-app.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const rights = { manage: false, moveHome: false, edit: false, reorder: false, forceUnlock: false };
+const rights = {
+	manage: false,
+	moveHome: false,
+	edit: false,
+	reorder: false,
+	forceUnlock: false,
+	delete: false,
+};
 const section = (o: Partial<PageView["sections"][number]>): PageView["sections"][number] => ({
 	id: "s1",
 	kind: "section",
@@ -27,7 +34,11 @@ const page = (sections: PageView["sections"], backlinks: PageView["backlinks"] =
 	title: "Mill",
 	campaigns: [{ id: "c1", name: "Ashfall" }],
 	hidden: null,
-	rights: { manage: false, moveHome: false, addToCampaign: false },
+	rights: { manage: false, moveHome: false, addToCampaign: false, editDetails: false },
+	tags: [],
+	metadata: [],
+	thumbnail: null,
+	updatedAt: 0,
 	sections,
 	backlinks,
 });

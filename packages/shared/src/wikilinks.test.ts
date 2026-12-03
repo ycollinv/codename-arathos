@@ -23,6 +23,10 @@ describe("wiki links", () => {
 		expect(extractWikiLinks(md)).toEqual([{ title: "Real" }]);
 	});
 
+	test("image embeds are not page links", () => {
+		expect(extractWikiLinks("![[map.png]] and [[Map]]")).toEqual([{ title: "Map" }]);
+	});
+
 	test("an empty section part counts as a page link", () => {
 		expect(extractWikiLinks("[[Page#]]")).toEqual([]);
 		expect(extractWikiLinks("[[Page# ]]")).toEqual([{ title: "Page" }]);

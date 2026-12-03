@@ -58,23 +58,7 @@ export function Campaign() {
 /** The campaign's pages the viewer may read, and creating one (E5.1). */
 function Pages({ campaignId }: { campaignId: string }) {
 	const { t } = useTranslation();
-	const logger = useLogger();
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
-	const form = useRef<HTMLFormElement>(null);
 	const pages = useQuery(pagesQuery(campaignId));
-	const create = useMutation({
-		mutationFn: (title: string) =>
-			createPage(campaignId, title, logger.action("wiki.page_create_submitted", { campaignId })),
-		onSuccess: (page) => {
-			form.current?.reset();
-			void queryClient.invalidateQueries({ queryKey: pagesQuery(campaignId).queryKey });
-			void navigate({
-				to: "/campaigns/$campaignId/pages/$pageId",
-				params: { campaignId, pageId: page.id },
-			});
-		},
-	});
 
 	return (
 		<section aria-labelledby="pages-heading" className="card">
@@ -102,25 +86,49 @@ function Pages({ campaignId }: { campaignId: string }) {
 					))}
 				</ul>
 			)}
-			<Form
-				ref={form}
-				onSubmit={(event) => {
-					event.preventDefault();
-					create.mutate(formValues(event.currentTarget, "title").title);
-				}}
-			>
-				<TextInput
-					name="title"
-					label={t("fields.pageTitle")}
-					maxLength={PAGE_TITLE_MAX}
-					validate={(value) => (value.trim() === "" ? t("validation.required") : undefined)}
-				/>
-				{create.isError && <ErrorMessage error={create.error} />}
-				<Button type="submit" isPending={create.isPending}>
-					{t("campaign.createPage")}
-				</Button>
-			</Form>
+			<CreatePageForm campaignId={campaignId} />
 		</section>
+	);
+}
+
+/** Creates a page in a campaign and opens it (E5.1). */
+export function CreatePageForm({ campaignId }: { campaignId: string }) {
+	const { t } = useTranslation();
+	const logger = useLogger();
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	const form = useRef<HTMLFormElement>(null);
+	const create = useMutation({
+		mutationFn: (title: string) =>
+			createPage(campaignId, title, logger.action("wiki.page_create_submitted", { campaignId })),
+		onSuccess: (page) => {
+			form.current?.reset();
+			void queryClient.invalidateQueries({ queryKey: pagesQuery(campaignId).queryKey });
+			void navigate({
+				to: "/campaigns/$campaignId/pages/$pageId",
+				params: { campaignId, pageId: page.id },
+			});
+		},
+	});
+	return (
+		<Form
+			ref={form}
+			onSubmit={(event) => {
+				event.preventDefault();
+				create.mutate(formValues(event.currentTarget, "title").title);
+			}}
+		>
+			<TextInput
+				name="title"
+				label={t("fields.pageTitle")}
+				maxLength={PAGE_TITLE_MAX}
+				validate={(value) => (value.trim() === "" ? t("validation.required") : undefined)}
+			/>
+			{create.isError && <ErrorMessage error={create.error} />}
+			<Button type="submit" isPending={create.isPending}>
+				{t("campaign.createPage")}
+			</Button>
+		</Form>
 	);
 }
 

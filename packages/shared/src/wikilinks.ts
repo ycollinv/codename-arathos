@@ -37,7 +37,10 @@ function withoutCode(markdown: string): string {
 export function extractWikiLinks(markdown: string): WikiLink[] {
 	const seen = new Set<string>();
 	const links: WikiLink[] = [];
-	for (const match of withoutCode(markdown).matchAll(WIKI_LINK_PATTERN)) {
+	const text = withoutCode(markdown);
+	for (const match of text.matchAll(WIKI_LINK_PATTERN)) {
+		// `![[image.png]]` embeds an image; it isn't a link to a page.
+		if (match.index !== undefined && text[match.index - 1] === "!") continue;
 		const title = (match[1] ?? "").trim();
 		const section = match[2]?.trim();
 		if (title === "") continue;

@@ -6,13 +6,17 @@ import {
 	listPagesResponseSchema,
 	pageSummarySchema,
 	pageViewSchema,
+	searchResponseSchema,
 	shareCandidatesResponseSchema,
+	type UpdatePageDetailsRequest,
 	type UpdateSectionRequest,
+	uploadImageResponseSchema,
 	type Visibility,
 } from "@arathos/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiRequest } from "./api.ts";
+import { getTabAccount } from "./tab-account.ts";
 
 const noContent = z.undefined();
 const json = (method: string, body: unknown): RequestInit => ({
@@ -158,4 +162,65 @@ export const moveSection = (
 	apiRequest(`/api/campaigns/${enc(campaignId)}/sections/${enc(sectionId)}/position`, noContent, {
 		init: json("PUT", { direction }),
 		...withId(correlationId),
+	});
+
+export const updatePageDetails = (
+	campaignId: string,
+	pageId: string,
+	body: UpdatePageDetailsRequest,
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`${pagesPath(campaignId)}/${enc(pageId)}`, noContent, {
+		init: json("PATCH", body),
+		...withId(correlationId),
+	});
+
+export const deletePage = (campaignId: string, pageId: string, correlationId?: CorrelationId) =>
+	apiRequest(`${pagesPath(campaignId)}/${enc(pageId)}`, noContent, {
+		init: { method: "DELETE" },
+		...withId(correlationId),
+	});
+
+export const deleteSection = (
+	campaignId: string,
+	sectionId: string,
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`/api/campaigns/${enc(campaignId)}/sections/${enc(sectionId)}`, noContent, {
+		init: { method: "DELETE" },
+		...withId(correlationId),
+	});
+
+/** Uploads an image to a page; answers the name to embed as `![[name]]` (E5.9). */
+export const uploadImage = (
+	campaignId: string,
+	pageId: string,
+	file: File,
+	correlationId?: CorrelationId,
+) => {
+	const body = new FormData();
+	body.append("file", file);
+	return apiRequest(`${pagesPath(campaignId)}/${enc(pageId)}/images`, uploadImageResponseSchema, {
+		init: { method: "POST", body },
+		...withId(correlationId),
+	});
+};
+
+/** Images load through `<img>`, which can't send headers: the account goes in the URL (ADR 0014). */
+export const imageUrl = (campaignId: string, pageId: string, name: string) => {
+	const account = getTabAccount();
+	return `${pagesPath(campaignId)}/${enc(pageId)}/images/${enc(name)}${
+		account === undefined ? "" : `?as=${enc(account)}`
+	}`;
+};
+
+export const searchQuery = (campaignId: string, query: string) =>
+	queryOptions({
+		queryKey: ["campaigns", campaignId, "search", query] as const,
+		queryFn: () =>
+			apiRequest(
+				`/api/campaigns/${enc(campaignId)}/search?q=${enc(query)}`,
+				searchResponseSchema,
+			).then((r) => r.results),
+		enabled: query.trim() !== "",
 	});
