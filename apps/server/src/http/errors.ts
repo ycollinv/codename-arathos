@@ -44,6 +44,10 @@ export const ERROR_STATUS = {
 	"section.locked": 409,
 	"section.not_locked": 409,
 	"image.unsupported": 415,
+	"session.already_live": 409,
+	"session.not_live": 409,
+	"session.invalid_code": 404,
+	"session.not_member": 403,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

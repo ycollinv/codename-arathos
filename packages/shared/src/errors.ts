@@ -48,6 +48,10 @@ export const ERROR_CODES = [
 	"section.locked",
 	"section.not_locked",
 	"image.unsupported",
+	"session.already_live",
+	"session.not_live",
+	"session.invalid_code",
+	"session.not_member",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

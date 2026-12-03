@@ -339,3 +339,31 @@ export const pageImages = sqliteTable(
 		index("page_images_hash_idx").on(table.hash),
 	],
 );
+
+/**
+ * Live sessions (E7): at most one per campaign, with its room code. Kept in the database
+ * so a server restart doesn't end a session.
+ */
+export const liveSessions = sqliteTable("live_sessions", {
+	campaignId: text("campaign_id")
+		.primaryKey()
+		.references(() => campaigns.id, { onDelete: "cascade" }),
+	code: text("code").notNull().unique(),
+	startedBy: text("started_by").references(() => users.id),
+	startedAt: integer("started_at").notNull(),
+});
+
+/** Members who joined the live session (attendance, E7.3–E7.5). */
+export const sessionMembers = sqliteTable(
+	"session_members",
+	{
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => liveSessions.campaignId, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		joinedAt: integer("joined_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.campaignId, table.userId] })],
+);

@@ -96,6 +96,12 @@
 		},
 		"image": {
 			"unsupported": "Upload a PNG, JPEG, WebP or GIF image."
+		},
+		"session": {
+			"already_live": "A session is already running for this campaign.",
+			"not_live": "No session is running for this campaign.",
+			"invalid_code": "That code doesn't match a running session. Check it and try again.",
+			"not_member": "You're not a member of this campaign. Ask its DM to add you."
 		}
 	},
 	"nav": {
@@ -107,7 +113,8 @@
 		"switchTo": "Switch to {{username}}",
 		"addAccount": "Add another account",
 		"admin": "Admin",
-		"wiki": "Wiki"
+		"wiki": "Wiki",
+		"join": "Join a game"
 	},
 	"fields": {
 		"username": "Username",
@@ -287,7 +294,8 @@
 		"add": "Add {{username}}",
 		"pages": "Pages",
 		"noPages": "No pages yet.",
-		"createPage": "Create page"
+		"createPage": "Create page",
+		"game": "Game"
 	},
 	"page": {
 		"campaigns": "Campaigns: {{names}}",
@@ -393,5 +401,52 @@
 		"down": "Move down",
 		"removeEntry": "Remove",
 		"addEntry": "Add a detail"
+	},
+	"join": {
+		"title": "Join a game",
+		"body": "Enter the room code your DM shared.",
+		"code": "Room code",
+		"submit": "Join"
+	},
+	"display": {
+		"title": "Display",
+		"code": "Room code",
+		"connect": "Connect",
+		"ended": "Session ended, enter a code.",
+		"removed": "This display was removed from the session. Enter a code to connect again.",
+		"changed": "The room code changed. Enter the new code.",
+		"invalid": "That code doesn't match a running session.",
+		"view": "Display view",
+		"connecting": "Connecting…",
+		"connected": "Connected",
+		"reconnecting": "Connection lost. Reconnecting…"
+	},
+	"game": {
+		"title": "{{name}}: game",
+		"noSession": "No session running.",
+		"notJoined": "A session is running.",
+		"join": "Join it with the room code",
+		"playerDashboard": "Your dashboard",
+		"widgetsSoon": "Widgets arrive in the next milestone.",
+		"session": "Session",
+		"notLive": "No session is running.",
+		"start": "Start session",
+		"code": "Room code:",
+		"howToConnect": "Screens open /display and enter {{code}}. Players open /join.",
+		"regenerate": "New code",
+		"regenerateTitle": "Make a new room code?",
+		"regenerateBody": "The current code stops working at once and every display disconnects until it is given the new code. Players who joined stay.",
+		"end": "End session",
+		"endTitle": "End the session?",
+		"endBody": "Displays and players are released. Everything stays saved for next time.",
+		"table": "At the table",
+		"displays": "Displays",
+		"noDisplays": "No display connected yet.",
+		"display": "Display {{n}}",
+		"members": "Players",
+		"noMembers": "Nobody has joined yet.",
+		"connected": "connected",
+		"away": "away",
+		"remove": "Remove {{name}}"
 	}
 }

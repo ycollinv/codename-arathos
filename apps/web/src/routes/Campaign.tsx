@@ -43,6 +43,11 @@ export function Campaign() {
 		<>
 			<h1>{campaign.data.name}</h1>
 			<p>{t("campaign.yourRole", { role: t(`roles.${campaign.data.role}`) })}</p>
+			<p>
+				<Link to="/campaigns/$campaignId/game" params={{ campaignId }}>
+					{t("campaign.game")}
+				</Link>
+			</p>
 			{isDm && (
 				<Link to="/campaigns/$campaignId/settings" params={{ campaignId }}>
 					{t("campaign.settings")}

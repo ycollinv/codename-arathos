@@ -61,7 +61,8 @@ reset links, backups, log queries), `src/db/` (schema, client,
 migrations; generated SQL in `drizzle/`), `src/logging/` (pino, log context, logs table),
 `src/cli/` (commands such as `create-admin`), `src/campaigns/` (campaigns and members),
 `src/realtime/` (WebSocket hub, topics and the `/api/ws` route; ADR 0019), `src/wiki/` (pages,
-sections, visibility rules in `access.ts`, and the leak-test harness; ADR 0020).
+sections, visibility rules in `access.ts`, and the leak-test harness; ADR 0020),
+`src/sessions/` (live sessions, room codes, displays; ADR 0026).
 Web: `src/app/` (router and route guards, providers), `src/routes/` (pages),
 `src/components/`, `src/lib/` (API client and calls, realtime client, client logger, validation),
 `src/i18n/` (English strings).
