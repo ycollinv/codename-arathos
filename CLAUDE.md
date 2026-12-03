@@ -77,18 +77,18 @@ Tests: server tests build the whole app with `createTestApp()` from `src/test-ut
 
 Run from the repository root:
 
-| Command                             | What it does                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------- |
-| `bun install`                       | Install everything and set up the git hooks                                                  |
-| `bun run dev`                       | API on :3000 and Vite on :5173 (proxies /api); Ctrl+C stops both (`scripts/dev.ts`)          |
-|                                     | Starts from the seeded table each time (`apps/server/dev-data`, ADR 0034); `--keep` keeps it |
-| `bun run check`                     | Typecheck, lint, test and build: what CI runs                                                |
-| `bun run typecheck`                 | `tsc` in every package                                                                       |
-| `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                                                                    |
-| `bun run test`                      | All tests with coverage                                                                      |
-| `bun run build`                     | Build the apps                                                                               |
-| `bun run e2e`                       | Build, then Playwright end-to-end and axe tests (`E2E_CHROME=1`: installed Chrome)           |
-| `bun run e2e:server`                | Build, then the seeded app on :4173, for `k6 run e2e/load/table.js`                          |
+| Command                             | What it does                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `bun install`                       | Install everything and set up the git hooks                                           |
+| `bun run dev`                       | API on :3000 and Vite on :5173 on fresh seeded data (`scripts/dev.ts`, ADR 0034)      |
+| `bun run dev --keep`                | The same, but keeps the dev data from the last run (`apps/server/dev-data`, ADR 0034) |
+| `bun run check`                     | Typecheck, lint, test and build: what CI runs                                         |
+| `bun run typecheck`                 | `tsc` in every package                                                                |
+| `bun run lint` / `bun run lint:fix` | Biome check / apply fixes                                                             |
+| `bun run test`                      | All tests with coverage                                                               |
+| `bun run build`                     | Build the apps                                                                        |
+| `bun run e2e`                       | Build, then Playwright end-to-end and axe tests (`E2E_CHROME=1`: installed Chrome)    |
+| `bun run e2e:server`                | Build, then the seeded app on :4173, for `k6 run e2e/load/table.js`                   |
 
 ## Code style
 

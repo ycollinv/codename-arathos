@@ -41,7 +41,7 @@ test("every page of a DM", async ({ browser }) => {
 	// A page, its section editor and a confirmation dialog.
 	await dm.goto(`/campaigns/${campaignId}`);
 	await dm.getByRole("link", { name: "Mill" }).first().click();
-	await expect(dm.getByRole("heading", { name: "Mill" })).toBeVisible();
+	await expect(dm.getByRole("heading", { name: "Mill", level: 1 })).toBeVisible();
 	await expectAccessible(dm, "page");
 	await dm
 		.getByRole("button", { name: /^Delete Wheel/ })
