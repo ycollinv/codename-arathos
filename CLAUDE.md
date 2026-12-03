@@ -65,7 +65,7 @@ sections, visibility rules in `access.ts`, and the leak-test harness; ADR 0020),
 `src/sessions/` (live sessions, room codes, displays; ADR 0026), `src/widgets/` (widget
 instances, dashboards and the widget registry; ADR 0027).
 Web: `src/app/` (router and route guards, providers), `src/routes/` (pages),
-`src/components/`, `src/lib/` (API client and calls, realtime client, client logger, validation),
+`src/components/`, `src/widgets/` (widget controls and display views; ADR 0029), `src/lib/` (API client and calls, realtime client, client logger, validation),
 `src/i18n/` (English strings).
 
 Tests: server tests build the whole app with `createTestApp()` from `src/test-utils.ts`

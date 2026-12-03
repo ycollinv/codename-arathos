@@ -63,7 +63,7 @@ export const dmWidgetSchema = z.object({
 	enabled: z.boolean(),
 	showOnPlayer: z.boolean(),
 	/** The widget's own view for this viewer, projected by the server (ADR 0029). */
-	view: z.unknown(),
+	view: z.unknown().optional(),
 });
 export type DmWidget = z.infer<typeof dmWidgetSchema>;
 

@@ -19,6 +19,7 @@ import { ApiError } from "../lib/api.ts";
 import { checkDisplayCode } from "../lib/sessions.ts";
 import { formValues } from "../lib/validation.ts";
 import { widgetName } from "../lib/widget-name.ts";
+import { DisplayWidget } from "../widgets/DisplayWidget.tsx";
 
 const DISPLAY_ID_KEY = "arathos.displayId";
 
@@ -182,7 +183,6 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 			<DisplayCanvas layout={content.layout} label={t("display.canvas")}>
 				{(item, layer) => {
 					const widget = byId.get(item.i);
-					// Each widget's display view arrives in phase 5; until then, its name.
 					return widget === undefined ? null : (
 						<section
 							key={item.i}
@@ -190,7 +190,7 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 							style={placeStyle(item, layer)}
 							aria-label={widgetName(t, widget)}
 						>
-							<p className="muted">{widgetName(t, widget)}</p>
+							<DisplayWidget code={code} widget={widget} />
 						</section>
 					);
 				}}

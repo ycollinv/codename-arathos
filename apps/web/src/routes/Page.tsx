@@ -143,7 +143,7 @@ function MarkdownLink({
 	);
 }
 
-function Markdown({
+export function Markdown({
 	markdown,
 	links,
 	campaignId,
@@ -602,7 +602,7 @@ interface ControlsProps {
 }
 
 /** Hide, reveal, share and move home (E6.1–E6.3, E5.13), for those allowed to. */
-function ResourceControls({
+export function ResourceControls({
 	resource,
 	label,
 	hidden,
