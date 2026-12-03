@@ -369,3 +369,19 @@ button.display-item {
 	outline: 2px solid var(--color-focus);
 	outline-offset: 2px;
 }
+
+/* Widgets on the display view (E9). */
+.display-room-code {
+	width: 100%;
+	text-align: center;
+}
+.display-wiki {
+	width: 100%;
+}
+.display-room-code .room-code {
+	font-size: var(--text-xl);
+	margin: 0;
+}
+.display-wiki img {
+	max-width: 100%;
+}

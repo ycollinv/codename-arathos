@@ -15,12 +15,14 @@ import {
 	WIDGETS_CHANGED,
 	type WidgetType,
 } from "@arathos/shared";
-import { and, eq, max, sql } from "drizzle-orm";
+import { type WikiState, wikiStateSchema } from "@arathos/widget-wiki";
+import { and, eq, like, max, sql } from "drizzle-orm";
 import type { CampaignService } from "../campaigns/service.ts";
 import type { Db } from "../db/client.ts";
 import { dashboardLayouts, scenes, widgetInstances } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
 import type { Logger } from "../logging/logger.ts";
+import type { PageService } from "../wiki/pages.ts";
 import { WIDGETS } from "./registry.ts";
 
 export interface WidgetRealtime {
@@ -36,6 +38,10 @@ export interface WidgetServiceDeps {
 	isAtTable: (campaignId: string, userId: string) => boolean;
 	/** Sends displays their view again (E8.6); every change may affect it. */
 	onDisplayChange?: (campaignId: string) => void;
+	/** Pages, for the wiki widget (E9.2). */
+	pages: PageService;
+	/** The live session's room code, for the room code widget (E9.1). */
+	liveCode: (campaignId: string) => string | null;
 	now?: () => number;
 }
 
@@ -60,6 +66,8 @@ export class WidgetService {
 	private readonly realtime: WidgetRealtime;
 	private readonly isAtTable: WidgetServiceDeps["isAtTable"];
 	private readonly onDisplayChange: (campaignId: string) => void;
+	private readonly pages: PageService;
+	private readonly liveCode: WidgetServiceDeps["liveCode"];
 	private readonly now: () => number;
 
 	constructor(deps: WidgetServiceDeps) {
@@ -69,6 +77,8 @@ export class WidgetService {
 		this.realtime = deps.realtime;
 		this.isAtTable = deps.isAtTable;
 		this.onDisplayChange = deps.onDisplayChange ?? (() => {});
+		this.pages = deps.pages;
+		this.liveCode = deps.liveCode;
 		this.now = deps.now ?? Date.now;
 	}
 
@@ -81,7 +91,10 @@ export class WidgetService {
 			const ids = new Set(rows.map((row) => row.id));
 			return {
 				role,
-				widgets: rows.map(toDmWidget),
+				widgets: rows.map((row) => ({
+					...toDmWidget(row),
+					view: this.controlView(row, campaignId, userId),
+				})),
 				layouts: {
 					dm: this.layout(campaignId, "dm", ids),
 					player: this.layout(campaignId, "player", ids),
@@ -92,7 +105,12 @@ export class WidgetService {
 		const visible = this.isAtTable(campaignId, userId) ? rows.filter(onPlayerDashboard) : [];
 		return {
 			role,
-			widgets: visible.map(({ id, type, number }) => ({ id, type: type as WidgetType, number })),
+			widgets: visible.map((row) => ({
+				id: row.id,
+				type: row.type as WidgetType,
+				number: row.number,
+				view: this.controlView(row, campaignId, userId),
+			})),
 			layout: this.layout(campaignId, "player", new Set(visible.map((row) => row.id))),
 		};
 	}
@@ -101,9 +119,144 @@ export class WidgetService {
 	displayView(campaignId: string): DisplayView {
 		const on = this.rows(campaignId).filter((row) => row.enabled);
 		return {
-			widgets: on.map(({ id, type, number }) => ({ id, type: type as WidgetType, number })),
+			widgets: on.map((row) => ({
+				id: row.id,
+				type: row.type as WidgetType,
+				number: row.number,
+				view: this.displayWidgetView(row),
+			})),
 			layout: this.displayLayout(campaignId, new Set(on.map((row) => row.id))),
 		};
+	}
+
+	// --- Widget views (ADR 0029) -------------------------------------------------------------
+
+	/**
+	 * A widget's dashboard view for one viewer. The wiki widget names its section only to
+	 * those who can read it (E9.2); the room code needs nothing beyond the session's own view.
+	 */
+	private controlView(row: Row, campaignId: string, userId: string): unknown {
+		if (row.type !== "wiki") return {};
+		const state = wikiState(row);
+		const content =
+			state.current === null
+				? undefined
+				: this.pages.readableSection(campaignId, state.current.sectionId, userId);
+		return {
+			pinned: state.pinned,
+			current:
+				content === undefined
+					? null
+					: {
+							pageId: content.page.id,
+							pageTitle: content.page.title,
+							sectionId: content.section.id,
+							sectionTitle: content.section.title,
+							thumbnail: content.page.thumbnailHash,
+						},
+		};
+	}
+
+	/** A widget as the display view shows it: the display is its own principal (spec). */
+	private displayWidgetView(row: Row): unknown {
+		if (row.type === "room-code") return { code: this.liveCode(row.campaignId) };
+		if (row.type !== "wiki") return {};
+		const { current } = wikiState(row);
+		const content = current === null ? undefined : this.pages.sectionContent(current.sectionId);
+		return {
+			section:
+				content === undefined
+					? null
+					: {
+							pageId: content.page.id,
+							pageTitle: content.page.title,
+							thumbnail: content.page.thumbnailHash,
+							title: content.section.title,
+							markdown: content.section.markdown,
+						},
+		};
+	}
+
+	/** An image of the section a wiki widget shows on this campaign's display (E9.2). */
+	displayImageSection(campaignId: string, widgetId: string): string {
+		const row = this.rows(campaignId).find((r) => r.id === widgetId && r.enabled);
+		const current = row?.type === "wiki" ? wikiState(row).current : null;
+		if (current === null) throw new AppError("common.not_found");
+		return current.sectionId;
+	}
+
+	// --- Wiki widget commands (E9.2) --------------------------------------------------------
+
+	/**
+	 * Sends a section the sender can read to a wiki widget. DMs send to any of the campaign's
+	 * wiki widgets; players only to those on their dashboard while at the table, and not to a
+	 * pinned one. The section's visibility doesn't change.
+	 */
+	wikiSend(campaignId: string, userId: string, widgetId: string, sectionId: string): void {
+		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		const state = wikiState(row);
+		if (!dm && state.pinned) throw new AppError("widget.pinned");
+		if (this.pages.readableSection(campaignId, sectionId, userId) === undefined) {
+			throw new AppError("common.not_found");
+		}
+		const pageId = this.pages.sectionContent(sectionId)?.page.id ?? "";
+		this.saveState(row.id, { ...state, current: { pageId, sectionId, sentBy: userId } });
+		this.logger.info({ campaignId, widgetId, sectionId }, "widget.wiki.sent");
+		this.changed(campaignId);
+	}
+
+	/** DMs clear a wiki widget (E9.2). */
+	wikiClear(campaignId: string, userId: string, widgetId: string): void {
+		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		if (!dm) throw new AppError("common.forbidden");
+		this.saveState(row.id, { ...wikiState(row), current: null });
+		this.logger.info({ campaignId, widgetId }, "widget.wiki.cleared");
+		this.changed(campaignId);
+	}
+
+	/** DMs pin a wiki widget so players can't replace its content, or unpin it (E9.2). */
+	wikiPin(campaignId: string, userId: string, widgetId: string, pinned: boolean): void {
+		const { row, dm } = this.wikiTarget(campaignId, userId, widgetId);
+		if (!dm) throw new AppError("common.forbidden");
+		this.saveState(row.id, { ...wikiState(row), pinned });
+		this.logger.info({ campaignId, widgetId, pinned }, "widget.wiki.pinned");
+		this.changed(campaignId);
+	}
+
+	/**
+	 * A page or its sections changed: widgets showing it refresh, so edits appear live and
+	 * deleted sections clear (E9.2).
+	 */
+	pageChanged(pageId: string): void {
+		const rows = this.db
+			.select()
+			.from(widgetInstances)
+			.where(and(eq(widgetInstances.type, "wiki"), like(widgetInstances.state, `%${pageId}%`)))
+			.all();
+		const campaignIds = new Set(
+			rows.filter((row) => wikiState(row).current?.pageId === pageId).map((r) => r.campaignId),
+		);
+		for (const campaignId of campaignIds) this.changed(campaignId);
+	}
+
+	/** A wiki widget the user may send to; 404 for anything else. */
+	private wikiTarget(campaignId: string, userId: string, widgetId: string) {
+		const role = this.campaigns.roleOf(campaignId, userId);
+		const row = this.rows(campaignId).find((r) => r.id === widgetId && r.type === "wiki");
+		const dm = role === "dm";
+		const allowed =
+			row !== undefined &&
+			(dm || (role === "player" && this.isAtTable(campaignId, userId) && onPlayerDashboard(row)));
+		if (!allowed || row === undefined) throw new AppError("common.not_found");
+		return { row, dm };
+	}
+
+	private saveState(widgetId: string, state: WikiState): void {
+		this.db
+			.update(widgetInstances)
+			.set({ state: JSON.stringify(state) })
+			.where(eq(widgetInstances.id, widgetId))
+			.run();
 	}
 
 	/** A DM adds an instance (E8.2); the same type can be added several times. */
@@ -415,7 +568,7 @@ export class WidgetService {
 	}
 }
 
-function toDmWidget(row: Row): DmWidget {
+function toDmWidget(row: Row): Omit<DmWidget, "view"> {
 	return {
 		id: row.id,
 		type: row.type as WidgetType,
@@ -442,4 +595,15 @@ function parseSnapshot(json: string): Snapshot {
 		widgets: Array.isArray(parsed.widgets) ? parsed.widgets : [],
 		display: display.success ? display.data : [],
 	};
+}
+
+/** A wiki widget's state; anything unreadable counts as empty. */
+function wikiState(row: Row): WikiState {
+	try {
+		const parsed = wikiStateSchema.safeParse(JSON.parse(row.state));
+		if (parsed.success) return parsed.data;
+	} catch {
+		// Fall through to the empty state.
+	}
+	return { current: null, pinned: false };
 }

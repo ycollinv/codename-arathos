@@ -36,6 +36,8 @@ import {
 	saveLayout,
 	updateWidget,
 } from "../lib/widgets.ts";
+import { RoomCodeControls } from "../widgets/RoomCodeControls.tsx";
+import { WikiControls } from "../widgets/WikiControls.tsx";
 import { DisplayEditor } from "./DisplayEditor.tsx";
 
 /**
@@ -266,7 +268,7 @@ function DmPanel({ campaignId, widget }: { campaignId: string; widget: DmWidget 
 				{t("widgets.showOnPlayer")}
 			</Checkbox>
 			{!forPlayers && <p className="muted">{t("widgets.noPlayerControls")}</p>}
-			<p className="muted">{t("widgets.controlsSoon")}</p>
+			<WidgetControls campaignId={campaignId} widget={widget} isDm />
 			<ConfirmButton
 				title={t("widgets.removeTitle", { name })}
 				body={t("widgets.removeBody")}
@@ -307,7 +309,7 @@ export function PlayerDashboard({ campaignId }: { campaignId: string }) {
 						return widget === undefined ? null : (
 							<>
 								<PanelHeader widget={widget} />
-								<p className="muted">{t("widgets.controlsSoon")}</p>
+								<WidgetControls campaignId={campaignId} widget={widget} isDm={false} />
 							</>
 						);
 					}}
@@ -315,4 +317,26 @@ export function PlayerDashboard({ campaignId }: { campaignId: string }) {
 			)}
 		</section>
 	);
+}
+
+/** A widget's own controls on a dashboard (E9). */
+function WidgetControls({
+	campaignId,
+	widget,
+	isDm,
+}: {
+	campaignId: string;
+	widget: { id: string; type: WidgetType; view?: unknown };
+	isDm: boolean;
+}) {
+	const { t } = useTranslation();
+	if (widget.type === "room-code")
+		return isDm ? <RoomCodeControls campaignId={campaignId} /> : null;
+	if (widget.type === "wiki") {
+		return (
+			<WikiControls campaignId={campaignId} widgetId={widget.id} view={widget.view} isDm={isDm} />
+		);
+	}
+	// Party and combat tracker arrive in milestones 5.2 and 5.3.
+	return <p className="muted">{t("widgets.controlsSoon")}</p>;
 }

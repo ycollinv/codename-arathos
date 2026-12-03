@@ -644,6 +644,47 @@ export class PageService {
 
 	/** Called with content hashes a deleted page no longer uses (files may go). */
 	private onImagesReleased: (hashes: string[]) => void = () => undefined;
+	private onPageChanged: (pageId: string) => void = () => undefined;
+	/** Called with the page id after any change to a page or its sections (ADR 0029). */
+	setPageWatcher(watcher: (pageId: string) => void): void {
+		this.onPageChanged = watcher;
+	}
+
+	/**
+	 * A section the viewer can read through this campaign, with its page, for widgets
+	 * (E9.2); undefined when it is gone or unreadable.
+	 */
+	readableSection(campaignId: string, sectionId: string, userId: string) {
+		try {
+			this.locate(campaignId, "section", sectionId, this.viewer(userId));
+		} catch {
+			return undefined;
+		}
+		return this.sectionContent(sectionId);
+	}
+
+	/** A section and its page as they are, for the display view (ADR 0029); undefined if gone. */
+	sectionContent(sectionId: string) {
+		const section = this.db.select().from(sections).where(eq(sections.id, sectionId)).get();
+		if (section === undefined) return undefined;
+		const page = this.db.select().from(pages).where(eq(pages.id, section.pageId)).get();
+		return page === undefined ? undefined : { page, section };
+	}
+
+	/**
+	 * An image the display view may show (E9.2): its page's thumbnail, or one embedded in the
+	 * section on show. Anything else is a 404.
+	 */
+	displayImage(sectionId: string, name: string) {
+		const content = this.sectionContent(sectionId);
+		if (content === undefined) throw new AppError("common.not_found");
+		const shown =
+			content.page.thumbnailHash === name || content.section.markdown.includes(`![[${name}]]`);
+		const image = shown ? this.image(content.page.id, name) : undefined;
+		if (image === undefined) throw new AppError("common.not_found");
+		return image;
+	}
+
 	setImagesReleased(handler: (hashes: string[]) => void): void {
 		this.onImagesReleased = handler;
 	}
@@ -1179,6 +1220,7 @@ export class PageService {
 		for (const id of campaignIds) {
 			this.realtime.publish(topic("campaign", id), WIKI_PAGE_CHANGED, { pageId, notify });
 		}
+		this.onPageChanged(pageId);
 	}
 }
 

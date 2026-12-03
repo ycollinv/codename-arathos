@@ -128,7 +128,7 @@ describe("toggling and the player dashboard (E8.3, E8.4)", () => {
 		const { view } = await dashboard("playerA");
 		expect(view).toEqual({
 			role: "player",
-			widgets: [{ id: shown.id, type: "party", number: 1 }],
+			widgets: [{ id: shown.id, type: "party", number: 1, view: {} }],
 			layout: [place(shown.id)],
 		});
 		// Someone who didn't join sees nothing either.
@@ -208,7 +208,7 @@ describe("the display view (E8.6)", () => {
 		expect((await dm()).layouts.display).toEqual(layout.slice(0, 2));
 		await patch(b.id, { enabled: false });
 		expect(t.widgets.displayView(A())).toEqual({
-			widgets: [{ id: a.id, type: "party", number: 1 }],
+			widgets: [{ id: a.id, type: "party", number: 1, view: {} }],
 			layout: [spot(a.id, 0.1, 0.2, 0.25)],
 		});
 		// Off keeps its place for when it comes back (E8.3).
@@ -320,7 +320,7 @@ describe("scenes (E8.7)", () => {
 			["combat-tracker", false],
 		]);
 		expect(t.widgets.displayView(A())).toEqual({
-			widgets: [{ id: party.id, type: "party", number: 1 }],
+			widgets: [{ id: party.id, type: "party", number: 1, view: {} }],
 			layout: [spot(party.id, 0.7)],
 		});
 		// Places of widgets the scene didn't place are kept.

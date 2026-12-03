@@ -75,7 +75,7 @@ beforeAll(async () => {
 	// E6.1: a hidden page of a DM, with a section.
 	t.campaigns.updateSettings(a, w.id("dmA"), { newPageVisibility: "hidden" });
 	const hiddenPage = await w.createPage("dmA", a, SECRETS.hiddenPage);
-	t.pages.addSection(a, hiddenPage, w.id("dmA"), {
+	const hiddenBody = t.pages.addSection(a, hiddenPage, w.id("dmA"), {
 		title: "Body",
 		markdown: SECRETS.hiddenPageBody,
 		visibility: "hidden",
@@ -173,6 +173,13 @@ beforeAll(async () => {
 		visibility: "hidden",
 	});
 
+	// E9.2: the hidden section is on the display view, through a wiki widget players have.
+	const { id: wiki } = t.widgets.add(a, w.id("dmA"), "wiki");
+	t.widgets.update(a, w.id("dmA"), wiki, { showOnPlayer: true });
+	t.widgets.wikiSend(a, w.id("dmA"), wiki, hiddenBody);
+	const { code } = t.sessions.start(a, w.id("dmA"));
+	for (const who of ["playerA", "playerA2", "dmB"] as const) t.sessions.join(w.id(who), code);
+
 	for (const pageId of [hiddenPage, notes, letters, atlas, later, vault, journal, tavern, plots]) {
 		for (const campaignId of [a, b, w.campaigns.c]) knownPages.push({ campaignId, pageId });
 	}
@@ -198,6 +205,8 @@ async function readEverything(who: Person): Promise<string> {
 		paths.push(`/campaigns/${id}`, `/campaigns/${id}/pages`, `/campaigns/${id}/members`);
 		// Every marker starts with MARK, so one search finds any that leak (E5.10).
 		paths.push(`/campaigns/${id}/search?q=MARK`, `/campaigns/${id}/search?q=vault`);
+		// Widgets and scenes (E8, E9).
+		paths.push(`/campaigns/${id}/dashboard`, `/campaigns/${id}/scenes`);
 	}
 	for (const { campaignId, pageId } of knownPages) {
 		const base = `/campaigns/${campaignId}/pages/${pageId}`;

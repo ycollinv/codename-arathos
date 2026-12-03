@@ -105,7 +105,8 @@
 		},
 		"widget": {
 			"too_many": "This campaign already has as many widgets as it can hold. Remove one first.",
-			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard."
+			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard.",
+			"pinned": "Your DM pinned this widget, so its content can't be replaced right now."
 		},
 		"scene": {
 			"too_many": "This campaign already has as many scenes as it can hold. Delete one first."
@@ -512,5 +513,28 @@
 		"deleteNamed": "Delete {{name}}",
 		"deleteTitle": "Delete {{name}}?",
 		"deleteBody": "Only the scene is deleted; the widgets stay as they are."
+	},
+	"roomCode": {
+		"joinLink": "Players join at",
+		"displayLink": "Screens open",
+		"copy": "Copy link: {{label}}",
+		"copied": "Copied",
+		"joinAt": "Join at {{link}}"
+	},
+	"wikiWidget": {
+		"nothing": "Nothing shown.",
+		"empty": "Nothing to show yet.",
+		"showing": "Showing {{page}} › {{section}}",
+		"pinned": "pinned",
+		"pin": "Pin",
+		"unpin": "Unpin",
+		"clear": "Clear",
+		"pinnedForPlayers": "Your DM pinned this widget, so you can't replace what it shows.",
+		"find": "Find a page",
+		"search": "Search",
+		"results": "Pages found",
+		"open": "Open {{title}}",
+		"back": "Back to search",
+		"send": "Show {{title}} on the display"
 	}
 }
