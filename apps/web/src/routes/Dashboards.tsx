@@ -36,6 +36,7 @@ import {
 	saveLayout,
 	updateWidget,
 } from "../lib/widgets.ts";
+import { CombatControls } from "../widgets/CombatControls.tsx";
 import { PartyControls } from "../widgets/PartyControls.tsx";
 import { RoomCodeControls } from "../widgets/RoomCodeControls.tsx";
 import { WikiControls } from "../widgets/WikiControls.tsx";
@@ -330,7 +331,6 @@ function WidgetControls({
 	widget: { id: string; type: WidgetType; view?: unknown };
 	isDm: boolean;
 }) {
-	const { t } = useTranslation();
 	if (widget.type === "room-code")
 		return isDm ? <RoomCodeControls campaignId={campaignId} /> : null;
 	if (widget.type === "wiki") {
@@ -341,6 +341,7 @@ function WidgetControls({
 	if (widget.type === "party") {
 		return <PartyControls campaignId={campaignId} widgetId={widget.id} view={widget.view} />;
 	}
-	// The combat tracker arrives in milestone 5.3.
-	return <p className="muted">{t("widgets.controlsSoon")}</p>;
+	return (
+		<CombatControls campaignId={campaignId} widgetId={widget.id} view={widget.view} isDm={isDm} />
+	);
 }

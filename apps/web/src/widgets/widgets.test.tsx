@@ -236,7 +236,7 @@ describe("on the display view (E9.1, E9.2)", () => {
 			"Nothing to show yet.",
 		);
 		expect(within(canvas).getByRole("region", { name: "Combat tracker" }).textContent).toBe(
-			"Combat tracker",
+			"No combat right now.",
 		);
 	});
 });
@@ -347,5 +347,99 @@ describe("the party (E9.4)", () => {
 		expect(within(canvas).getByRole("region", { name: "Party 2" }).textContent).toBe(
 			"The party is empty.",
 		);
+	});
+});
+
+describe("the combat tracker (E9.5)", () => {
+	const rows = [
+		{ id: "a", name: "Ogre", value: "18" },
+		{ id: "b", name: "Mira", value: "12" },
+	];
+	const tracker = (current: string | null) => ({
+		id: "w7",
+		type: "combat-tracker",
+		number: 1,
+		enabled: true,
+		showOnPlayer: true,
+		view: { entries: rows, current },
+	});
+
+	test("DMs add, edit, sort, move, remove and move the highlight", async () => {
+		dmRoutes([tracker("a")]);
+		renderApp("/campaigns/c1/game");
+		const socket = await act(() => liveSocket(player.id));
+		const grid = await screen.findByRole("region", { name: "Your dashboard" });
+		const ogre = (await within(grid).findByRole("textbox", { name: "Who: Ogre" })).closest("tr");
+		expect(ogre?.getAttribute("aria-current")).toBe("true");
+		await userEvent.click(within(grid).getByRole("button", { name: "Add row" }));
+		await userEvent.click(within(grid).getByRole("button", { name: "Sort by value" }));
+		await userEvent.click(within(grid).getByRole("button", { name: "Next turn" }));
+		await userEvent.click(within(grid).getByRole("button", { name: "Previous turn" }));
+		await userEvent.click(within(grid).getByRole("button", { name: "Make it Mira's turn" }));
+		await userEvent.click(within(grid).getByRole("button", { name: "Move Mira up" }));
+		const value = within(grid).getByRole("textbox", { name: "Value of Mira" });
+		await userEvent.clear(value);
+		await userEvent.type(value, "20{Enter}");
+		await userEvent.click(within(grid).getByRole("button", { name: "Remove Ogre" }));
+		const target = { campaignId: "c1", widgetId: "w7" };
+		await waitFor(() =>
+			expect(commands(socket)).toEqual([
+				["widget.combat_tracker.add", { ...target, name: "", value: "" }],
+				["widget.combat_tracker.sort", target],
+				["widget.combat_tracker.step", { ...target, direction: "next" }],
+				["widget.combat_tracker.step", { ...target, direction: "previous" }],
+				["widget.combat_tracker.highlight", { ...target, entryId: "b" }],
+				["widget.combat_tracker.move", { ...target, entryId: "b", direction: "up" }],
+				["widget.combat_tracker.edit", { ...target, entryId: "b", field: "value", text: "20" }],
+				["widget.combat_tracker.remove", { ...target, entryId: "a" }],
+			]),
+		);
+	});
+
+	test("players don't control the highlight", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1": () => json(campaign("player")),
+			"GET /api/campaigns/c1/session": () => json({ role: "player", live: true, joined: true }),
+			"GET /api/campaigns/c1/dashboard": () =>
+				json({
+					role: "player",
+					widgets: [{ ...tracker("b"), view: { entries: rows, current: "b" } }],
+					layout: [],
+				}),
+		});
+		renderApp("/campaigns/c1/game");
+		const grid = await screen.findByRole("region", { name: "Your dashboard" });
+		await within(grid).findByRole("button", { name: "Add row" });
+		expect(within(grid).queryByRole("button", { name: "Next turn" })).toBeNull();
+		expect(within(grid).queryByRole("button", { name: /turn$/ })).toBeNull();
+		expect(grid.textContent).toContain("current turn");
+	});
+
+	test("the display shows the table in order with the current turn marked", async () => {
+		fakeApi({ "GET /api/display/check/K7MQ2X": () => noContent() });
+		renderApp("/display/K7MQ2X");
+		await waitFor(() =>
+			expect(FakeSocket.instances.some((s) => s.url.includes("/display/"))).toBe(true),
+		);
+		act(() =>
+			FakeSocket.last.receive({
+				type: "display.view",
+				widgets: [
+					{ id: "w7", type: "combat-tracker", number: 1, view: { entries: rows, current: "b" } },
+				],
+				layout: [{ i: "w7", x: 0, y: 0, w: 0.5, h: 0.5 }],
+			} as never),
+		);
+		const canvas = await screen.findByRole("region", { name: "Widgets" });
+		const shown = within(canvas).getByRole("region", { name: "Combat tracker" });
+		const cells = [...shown.querySelectorAll("tr")].map((row) => [
+			row.textContent,
+			row.getAttribute("aria-current"),
+		]);
+		expect(cells).toEqual([
+			["Ogre18", null],
+			["Mira12", "true"],
+		]);
 	});
 });

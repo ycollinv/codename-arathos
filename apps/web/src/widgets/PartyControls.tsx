@@ -8,12 +8,13 @@ import {
 	partyViewSchema,
 } from "@arathos/widget-party";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
-import { Button, Form, Input, TextField } from "react-aria-components";
+import { useState } from "react";
+import { Button, Form } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLogger } from "../app/logger-context.tsx";
 import { useRealtime } from "../app/realtime-context.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
+import { SavingField } from "../components/SavingField.tsx";
 import { TextInput } from "../components/TextInput.tsx";
 import { searchQuery } from "../lib/pages.ts";
 import { getTabAccount } from "../lib/tab-account.ts";
@@ -87,10 +88,11 @@ export function PartyControls({
 								entry={entry}
 								imageUrl={partyImageUrl(campaignId, widgetId, entry.id)}
 								field={(field) => (
-									<FieldInput
+									<SavingField
 										key={`${field}:${entry[field]}`}
 										label={t(`party.fields.${field}`, { name })}
 										value={entry[field]}
+										maxLength={PARTY_TEXT_MAX}
 										onSave={(text) => edit.mutate({ entryId: entry.id, field, text })}
 									/>
 								)}
@@ -102,39 +104,6 @@ export function PartyControls({
 			</ul>
 			<AddEntry campaignId={campaignId} widgetId={widgetId} />
 		</div>
-	);
-}
-
-/** A field that keeps what you type until you leave it, then saves if it changed. */
-function FieldInput({
-	label,
-	value,
-	onSave,
-}: {
-	label: string;
-	value: string;
-	onSave: (text: string) => void;
-}) {
-	const [text, setText] = useState(value);
-	const saved = useRef(value);
-	const save = () => {
-		if (text === saved.current) return;
-		saved.current = text;
-		onSave(text);
-	};
-	return (
-		<TextField
-			aria-label={label}
-			value={text}
-			onChange={setText}
-			maxLength={PARTY_TEXT_MAX}
-			onBlur={save}
-			onKeyDown={(event) => {
-				if (event.key === "Enter") save();
-			}}
-		>
-			<Input />
-		</TextField>
 	);
 }
 

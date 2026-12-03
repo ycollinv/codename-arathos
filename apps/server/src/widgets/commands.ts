@@ -1,4 +1,20 @@
 import {
+	COMBAT_ADD,
+	COMBAT_EDIT,
+	COMBAT_HIGHLIGHT,
+	COMBAT_MOVE,
+	COMBAT_REMOVE,
+	COMBAT_SORT,
+	COMBAT_STEP,
+	combatAddSchema,
+	combatEditSchema,
+	combatEntryTargetSchema,
+	combatHighlightSchema,
+	combatMoveSchema,
+	combatStepSchema,
+	combatTargetSchema,
+} from "@arathos/widget-combat-tracker";
+import {
 	PARTY_ADD,
 	PARTY_EDIT,
 	PARTY_REMOVE,
@@ -64,6 +80,62 @@ export function registerWidgetCommands(hub: RealtimeHub, widgets: WidgetService)
 		handle: ({ viewer }, { campaignId, widgetId, entryId, field, text }) => {
 			widgets.partyEdit(campaignId, viewer.userId, widgetId, entryId, field, text);
 			return {};
+		},
+	});
+	const done = () => ({});
+	hub.registerCommand({
+		type: COMBAT_ADD,
+		payload: combatAddSchema,
+		handle: ({ viewer }, { campaignId, widgetId, name, value }) => ({
+			entryId: widgets.combatAdd(campaignId, viewer.userId, widgetId, { name, value }),
+		}),
+	});
+	hub.registerCommand({
+		type: COMBAT_REMOVE,
+		payload: combatEntryTargetSchema,
+		handle: ({ viewer }, { campaignId, widgetId, entryId }) => {
+			widgets.combatRemove(campaignId, viewer.userId, widgetId, entryId);
+			return done();
+		},
+	});
+	hub.registerCommand({
+		type: COMBAT_EDIT,
+		payload: combatEditSchema,
+		handle: ({ viewer }, { campaignId, widgetId, entryId, field, text }) => {
+			widgets.combatEdit(campaignId, viewer.userId, widgetId, entryId, field, text);
+			return done();
+		},
+	});
+	hub.registerCommand({
+		type: COMBAT_MOVE,
+		payload: combatMoveSchema,
+		handle: ({ viewer }, { campaignId, widgetId, entryId, direction }) => {
+			widgets.combatMove(campaignId, viewer.userId, widgetId, entryId, direction);
+			return done();
+		},
+	});
+	hub.registerCommand({
+		type: COMBAT_SORT,
+		payload: combatTargetSchema,
+		handle: ({ viewer }, { campaignId, widgetId }) => {
+			widgets.combatSort(campaignId, viewer.userId, widgetId);
+			return done();
+		},
+	});
+	hub.registerCommand({
+		type: COMBAT_HIGHLIGHT,
+		payload: combatHighlightSchema,
+		handle: ({ viewer }, { campaignId, widgetId, entryId }) => {
+			widgets.combatHighlight(campaignId, viewer.userId, widgetId, entryId);
+			return done();
+		},
+	});
+	hub.registerCommand({
+		type: COMBAT_STEP,
+		payload: combatStepSchema,
+		handle: ({ viewer }, { campaignId, widgetId, direction }) => {
+			widgets.combatStep(campaignId, viewer.userId, widgetId, direction);
+			return done();
 		},
 	});
 }
