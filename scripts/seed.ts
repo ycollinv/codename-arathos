@@ -1,4 +1,10 @@
-/** People and passwords the end-to-end tests sign in with. */
+/**
+ * The seeded table: a fresh instance with people, campaigns, pages and widgets, created
+ * through the public API as the app's users would (ADR 0034). `bun run dev` starts from it
+ * every time; the end-to-end tests use it too.
+ */
+
+/** People and passwords to sign in with. */
 export const PEOPLE = {
 	admin: { username: "admin", password: "admin-password" },
 	dm: { username: "dara", password: "dara-password" },
@@ -8,6 +14,7 @@ export const PEOPLE = {
 
 export const SEEDED = {
 	campaign: "Ashfall",
+	otherCampaign: "Brightwater",
 	page: "Mill",
 	section: "Wheel",
 	secretPage: "Vault",
@@ -95,4 +102,38 @@ export async function seed(base: string): Promise<void> {
 			await dm.call("PATCH", `/campaigns/${campaignId}/widgets/${id}`, { showOnPlayer: true });
 		}
 	}
+	await dm.call("POST", `/campaigns/${campaignId}/scenes`, { name: "Arrival" });
+
+	// The players' own pages: their characters, one with a secret only they and the DM read.
+	const mira = new Client(base);
+	await mira.signIn(PEOPLE.mira);
+	const character = await mira.call<{ id: string }>("POST", `/campaigns/${campaignId}/pages`, {
+		title: "Mira Ashwood",
+	});
+	await mira.call("POST", `/campaigns/${campaignId}/pages/${character.id}/sections`, {
+		title: "Background",
+		markdown: "A ranger from the hills above the [[Mill]].",
+		visibility: "revealed",
+	});
+	await mira.call("POST", `/campaigns/${campaignId}/pages/${character.id}/sections`, {
+		title: "Secret",
+		markdown: "She owes the miller a great deal of money.",
+		visibility: "hidden",
+	});
+
+	// A second campaign where Tor runs the game and Mira plays: roles differ per campaign.
+	const tor = new Client(base);
+	await tor.signIn(PEOPLE.tor);
+	const { id: otherId } = await tor.call<{ id: string }>("POST", "/campaigns", {
+		name: SEEDED.otherCampaign,
+	});
+	await tor.call("POST", `/campaigns/${otherId}/members`, { userId: ids["mira"] });
+	const harbour = await tor.call<{ id: string }>("POST", `/campaigns/${otherId}/pages`, {
+		title: "Harbour",
+	});
+	await tor.call("POST", `/campaigns/${otherId}/pages/${harbour.id}/sections`, {
+		title: "Docks",
+		markdown: "Ships from the south unload here at dawn.",
+		visibility: "revealed",
+	});
 }

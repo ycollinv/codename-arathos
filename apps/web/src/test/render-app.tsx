@@ -40,6 +40,16 @@ export function memoryLogger(): ClientLogger & {
 	};
 }
 
+const clients: RealtimeClient[] = [];
+
+/**
+ * Stops every test app's connection. Run after each test, so a reconnect timer left by one
+ * test can't open a socket in the next.
+ */
+export function disconnectTestApps(): void {
+	for (const client of clients.splice(0)) client.disconnect();
+}
+
 /** Renders the whole app at a path, as the browser would. */
 export function renderApp(path = "/") {
 	const logger = memoryLogger();
@@ -53,6 +63,7 @@ export function renderApp(path = "/") {
 		url: (userId) => `ws://test/api/ws?as=${userId}`,
 		WebSocket: FakeSocket as unknown as new (url: string) => WebSocket,
 	});
+	clients.push(realtime);
 	const view = render(
 		<App
 			i18n={createI18n()}

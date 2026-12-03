@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadConfig } from "../apps/server/src/config.ts";
 import { startServer } from "../apps/server/src/server.ts";
-import { seed } from "./seed.ts";
+import { seed } from "../scripts/seed.ts";
 
 const PORT = Number(process.env["E2E_PORT"] ?? 4173);
 const config = loadConfig({

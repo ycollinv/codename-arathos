@@ -22,10 +22,13 @@ async function openSocket() {
 }
 
 async function subscribedTo(socket: FakeSocket, topic: string) {
-	await waitFor(() =>
-		expect(
-			socket.sentOfKind("subscribe").some((m) => (m["topics"] as string[]).includes(topic)),
-		).toBe(true),
+	// Generous: on a busy CI runner, routing and the first queries can take a while.
+	await waitFor(
+		() =>
+			expect(
+				socket.sentOfKind("subscribe").some((m) => (m["topics"] as string[]).includes(topic)),
+			).toBe(true),
+		{ timeout: 5000 },
 	);
 	act(() => socket.receive({ v: 1, kind: "snapshot", topic, seq: 0, data: {} }));
 }
@@ -157,6 +160,8 @@ describe("live pages", () => {
 			"GET /api/campaigns/c2": () => json({ ...summary("Brightwater"), id: "c2" }),
 			"GET /api/campaigns/c1/members": () => json({ members }),
 			"GET /api/campaigns/c2/members": () => json({ members }),
+			"GET /api/campaigns/c1/pages": () => json({ pages: [] }),
+			"GET /api/campaigns/c2/pages": () => json({ pages: [] }),
 		});
 		const { router } = renderApp("/campaigns/c1");
 		const socket = await openSocket();

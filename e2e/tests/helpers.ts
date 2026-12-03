@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page } from "@playwright/test";
-import { PEOPLE } from "../seed.ts";
+import { PEOPLE } from "../../scripts/seed.ts";
 
 export type Person = keyof typeof PEOPLE;
 
