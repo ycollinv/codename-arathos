@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { DashboardView } from "@arathos/shared";
-import { PARTY_MAX_ENTRIES, type PartyView } from "@arathos/widget-party";
-import { createTestApp, type TestApp } from "../test-utils.ts";
+import { type DashboardView, PROTOCOL_VERSION, type ServerMessage } from "@arathos/shared";
+import {
+	PARTY_ADD,
+	PARTY_EDIT,
+	PARTY_MAX_ENTRIES,
+	PARTY_REMOVE,
+	type PartyView,
+} from "@arathos/widget-party";
+import { createTestApp, serveTestApp, type TestApp } from "../test-utils.ts";
 import { createWorld, type World } from "../wiki/test-world.ts";
 
 type Person = Parameters<World["api"]>[0];
@@ -147,5 +153,46 @@ describe("party (E9.4)", () => {
 		});
 		expect(away.status).toBe(404);
 		expect((await t.app.request(`/api/display/images/${room}/${widget}/nope`)).status).toBe(404);
+	});
+});
+
+describe("party commands over the live connection (E13.5)", () => {
+	test("add, edit and remove", async () => {
+		const server = serveTestApp(t);
+		try {
+			const widget = addParty();
+			const mira = await w.createPage("dmA", A(), "Mira");
+			const url = new URL(`/api/ws?as=${w.id("dmA")}`, server.url);
+			url.protocol = "ws:";
+			const socket = new WebSocket(url.toString(), {
+				headers: { cookie: w.people.dmA.cookie, origin: server.url.origin },
+			} as unknown as string[]);
+			const messages: ServerMessage[] = [];
+			socket.addEventListener("message", (e) => messages.push(JSON.parse(String(e.data))));
+			await new Promise((resolve) => socket.addEventListener("open", resolve));
+			const command = async (type: string, payload: unknown) => {
+				const id = crypto.randomUUID();
+				socket.send(JSON.stringify({ v: PROTOCOL_VERSION, kind: "command", id, type, payload }));
+				for (let i = 0; i < 100; i++) {
+					const ack = messages.find((m) => m.kind === "ack" && m.id === id);
+					if (ack !== undefined) return ack as { ok: boolean; result?: { entryId?: string } };
+					await Bun.sleep(10);
+				}
+				throw new Error("no ack");
+			};
+			const target = { campaignId: A(), widgetId: widget };
+			const added = await command(PARTY_ADD, { ...target, pageId: mira });
+			const entryId = added.result?.entryId ?? "";
+			expect(entryId).not.toBe("");
+			expect(
+				await command(PARTY_EDIT, { ...target, entryId, field: "left", text: "Asleep" }),
+			).toMatchObject({ ok: true });
+			expect(display(widget).entries[0]?.left).toBe("Asleep");
+			expect(await command(PARTY_REMOVE, { ...target, entryId })).toMatchObject({ ok: true });
+			expect(display(widget).entries).toEqual([]);
+			socket.close();
+		} finally {
+			await server.stop();
+		}
 	});
 });
