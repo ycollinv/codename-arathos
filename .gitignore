@@ -32,3 +32,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Dev data, reset on every `bun run dev` (ADR 0034)
+dev-data/
