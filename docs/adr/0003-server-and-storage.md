@@ -6,9 +6,8 @@
 
 ## Context
 
-The app runs free, on one home machine (or a Raspberry Pi class device), for about
-10 simultaneous users, 3 campaigns and 100 pages. A crash mid-session must lose
-nothing. Growing past one server should not need a rewrite.
+The app runs free, on one home machine, for about 10 simultaneous users, 3 campaigns
+and 100 pages. A crash mid-session must lose nothing. Growing past one server should not need a rewrite.
 
 ## Decision
 

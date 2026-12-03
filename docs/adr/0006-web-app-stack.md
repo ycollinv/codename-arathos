@@ -8,7 +8,7 @@
 
 Every surface (wiki, dashboards, display view, admin) is a route of one app served by one
 server. The MVP is deliberately unstyled; a Figma design is applied afterwards. The display
-view must run well on a Raspberry Pi 5 at 1080p.
+view must run smoothly at 1080p on the computer that drives the screen.
 
 ## Decision
 
