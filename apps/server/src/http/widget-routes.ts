@@ -85,18 +85,27 @@ export function widgetRoutes(deps: {
 		return c.body(null, 204);
 	});
 
-	// Images on the display view (E9.2): displays have no account, so the room code and the
-	// widget showing the section stand in for one. Only that section's images are served.
-	routes.get("/display/images/:code/:widgetId/:name", (c) => {
-		const campaignId = sessions.campaignOfCode(c.req.param("code"));
-		if (campaignId === undefined) throw new AppError("common.not_found");
-		const sectionId = widgets.displayImageSection(campaignId, c.req.param("widgetId"));
-		const { file, mime } = images.readForDisplay(sectionId, c.req.param("name"));
+	const serve = (c: Context<AppEnv>, image: { hash: string; mime: string }) => {
+		const { file, mime } = images.fileOf(image);
 		return c.body(file.stream(), 200, {
 			"Content-Type": mime,
+			// Who may see it depends on the viewer, so nothing shared may cache it.
 			"Cache-Control": "private, no-cache",
 			"X-Content-Type-Options": "nosniff",
 		});
+	};
+
+	// Images a widget shows on a dashboard (E9.4), to those who see the widget.
+	routes.get("/campaigns/:campaignId/widgets/:widgetId/images/:name", (c) =>
+		serve(c, widgets.widgetImage(campaign(c), me(c), c.req.param("widgetId"), c.req.param("name"))),
+	);
+
+	// Images on the display view (E9.2, E9.4): displays have no account, so the room code and
+	// the widget showing the image stand in for one. Only what the widget shows is served.
+	routes.get("/display/images/:code/:widgetId/:name", (c) => {
+		const campaignId = sessions.campaignOfCode(c.req.param("code"));
+		if (campaignId === undefined) throw new AppError("common.not_found");
+		return serve(c, widgets.displayImage(campaignId, c.req.param("widgetId"), c.req.param("name")));
 	});
 
 	return routes;

@@ -36,6 +36,7 @@ import {
 	saveLayout,
 	updateWidget,
 } from "../lib/widgets.ts";
+import { PartyControls } from "../widgets/PartyControls.tsx";
 import { RoomCodeControls } from "../widgets/RoomCodeControls.tsx";
 import { WikiControls } from "../widgets/WikiControls.tsx";
 import { DisplayEditor } from "./DisplayEditor.tsx";
@@ -337,6 +338,9 @@ function WidgetControls({
 			<WikiControls campaignId={campaignId} widgetId={widget.id} view={widget.view} isDm={isDm} />
 		);
 	}
-	// Party and combat tracker arrive in milestones 5.2 and 5.3.
+	if (widget.type === "party") {
+		return <PartyControls campaignId={campaignId} widgetId={widget.id} view={widget.view} />;
+	}
+	// The combat tracker arrives in milestone 5.3.
 	return <p className="muted">{t("widgets.controlsSoon")}</p>;
 }

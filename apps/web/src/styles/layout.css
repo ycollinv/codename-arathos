@@ -385,3 +385,40 @@ button.display-item {
 .display-wiki img {
 	max-width: 100%;
 }
+
+/* Party (E9.4): a field above the thumbnail, one on its left, one at its bottom right. */
+.party-entries {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-4);
+}
+.party-entry {
+	display: grid;
+	grid-template-areas: "top top" "left picture";
+	grid-template-columns: auto auto;
+	gap: var(--space-2);
+	align-items: start;
+}
+.party-top {
+	grid-area: top;
+	font-weight: 600;
+}
+.party-left {
+	grid-area: left;
+	max-width: 8rem;
+}
+.party-picture {
+	grid-area: picture;
+	position: relative;
+}
+.party-bottom-right {
+	position: absolute;
+	right: var(--space-1);
+	bottom: var(--space-1);
+	background: var(--color-surface-raised);
+	border-radius: var(--radius-sm);
+	padding: 0 var(--space-1);
+}

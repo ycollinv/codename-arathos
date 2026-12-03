@@ -45,3 +45,4 @@ records _why_ a choice was made and what it rules out.
 | [0027](0027-widgets-and-dashboards.md)          | Widgets and dashboards                                         | Accepted |
 | [0028](0028-display-layout-and-scenes.md)       | Display view layout and scenes                                 | Accepted |
 | [0029](0029-widget-views-room-code-and-wiki.md) | Widget views, room code and wiki widgets                       | Accepted |
+| [0030](0030-party-widget.md)                    | Party widget                                                   | Accepted |

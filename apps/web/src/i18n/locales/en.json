@@ -106,7 +106,8 @@
 		"widget": {
 			"too_many": "This campaign already has as many widgets as it can hold. Remove one first.",
 			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard.",
-			"pinned": "Your DM pinned this widget, so its content can't be replaced right now."
+			"pinned": "Your DM pinned this widget, so its content can't be replaced right now.",
+			"full": "This widget is full. Remove an entry first."
 		},
 		"scene": {
 			"too_many": "This campaign already has as many scenes as it can hold. Delete one first."
@@ -536,5 +537,19 @@
 		"open": "Open {{title}}",
 		"back": "Back to search",
 		"send": "Show {{title}} on the display"
+	},
+	"party": {
+		"none": "No one in the party yet. Add a page below.",
+		"empty": "The party is empty.",
+		"entries": "Party",
+		"entry": "Entry {{n, number}}",
+		"fields": {
+			"top": "Above {{name}}",
+			"left": "Left of {{name}}",
+			"bottomRight": "Bottom right of {{name}}"
+		},
+		"remove": "Remove {{name}}",
+		"find": "Find a page to add",
+		"add": "Add {{title}}"
 	}
 }
