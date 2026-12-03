@@ -1,2 +1,4 @@
 [test]
 coverageThreshold = { lines = 0.8, functions = 0.8 }
+# The shared package is covered by its own tests.
+coveragePathIgnorePatterns = ["../../shared/**"]
