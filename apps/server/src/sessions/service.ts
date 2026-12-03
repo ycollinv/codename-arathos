@@ -67,8 +67,7 @@ export class SessionService {
 		this.campaigns = deps.campaigns;
 		this.realtime = deps.realtime;
 		this.now = deps.now ?? Date.now;
-		this.randomInt =
-			deps.randomInt ?? ((max) => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % max);
+		this.randomInt = deps.randomInt ?? uniformRandomInt;
 		this.realtime.onPresenceChange((userId) => {
 			for (const { campaignId } of this.db
 				.select({ campaignId: sessionMembers.campaignId })
@@ -289,5 +288,17 @@ export class SessionService {
 
 	private changed(campaignId: string): void {
 		this.realtime.publish(topic("campaign", campaignId), SESSION_CHANGED, {});
+	}
+}
+
+/**
+ * A uniform random integer below `max` from the secure source. Values from the uneven
+ * top of the range are drawn again, so no character is likelier than another.
+ */
+export function uniformRandomInt(max: number): number {
+	const limit = 2 ** 32 - (2 ** 32 % max);
+	for (;;) {
+		const value = crypto.getRandomValues(new Uint32Array(1))[0] ?? limit;
+		if (value < limit) return value % max;
 	}
 }

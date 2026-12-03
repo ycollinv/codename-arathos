@@ -14,6 +14,7 @@ import {
 	type TestApp,
 } from "../test-utils.ts";
 import { createWorld, type World } from "../wiki/test-world.ts";
+import { uniformRandomInt } from "./service.ts";
 
 type Person = Parameters<World["api"]>[0];
 
@@ -287,4 +288,11 @@ describe("new code and ending (E7.6, E7.7)", () => {
 		expect((await session("dmA")).displays).toEqual([]);
 		expect((await session("dmB", w.campaigns.b)).displays).toHaveLength(1);
 	});
+});
+
+test("room code characters are drawn uniformly", () => {
+	const counts = new Array(31).fill(0);
+	for (let i = 0; i < 31_000; i++) counts[uniformRandomInt(31)] += 1;
+	for (const count of counts) expect(count).toBeGreaterThan(800);
+	expect(counts.every((count) => count < 1200)).toBe(true);
 });
