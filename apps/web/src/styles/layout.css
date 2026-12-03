@@ -439,3 +439,9 @@ button.display-item {
 	outline: 2px solid var(--color-accent);
 	outline-offset: -2px;
 }
+.display-empty {
+	position: absolute;
+	inset: auto 0 50% 0;
+	text-align: center;
+	z-index: 1;
+}

@@ -427,6 +427,7 @@
 		"invalid": "That code doesn't match a running session.",
 		"view": "Display view",
 		"canvas": "Widgets",
+		"empty": "Nothing on the display yet. The DM turns widgets on from the DM dashboard.",
 		"connecting": "Connecting…",
 		"connected": "Connected",
 		"reconnecting": "Connection lost. Reconnecting…"

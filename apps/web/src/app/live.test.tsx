@@ -49,6 +49,22 @@ describe("the tab's connection", () => {
 		await waitFor(() => expect(screen.queryByText("Connection lost. Reconnecting…")).toBeNull());
 	});
 
+	test("game controls wait while reconnecting (E12.4)", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1": () => json(summary("Ashfall")),
+			"GET /api/campaigns/c1/session": () => json({ role: "player", live: false, joined: false }),
+		});
+		renderApp("/campaigns/c1/game");
+		const socket = await openSocket();
+		const heading = await screen.findByRole("heading", { name: "Ashfall: game" });
+		const game = heading.parentElement as HTMLElement;
+		expect(game.hasAttribute("inert")).toBe(false);
+		act(() => socket.drop());
+		await waitFor(() => expect(game.hasAttribute("inert")).toBe(true));
+		expect(game.getAttribute("aria-busy")).toBe("true");
+	});
+
 	test("a session ended elsewhere sends the tab to sign-in", async () => {
 		let signedIn = true;
 		fakeApi({

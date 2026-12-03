@@ -70,6 +70,8 @@ describe("displays (E7.2)", () => {
 		expect(FakeSocket.last.url).toContain(`display=${id}`);
 		act(() => FakeSocket.last.receive({ type: "display.ready" } as never));
 		expect(await screen.findByText("Connected")).toBeTruthy();
+		// Nothing turned on yet: the display says so (E12.2).
+		expect(screen.getByText(/Nothing on the display yet/)).toBeTruthy();
 	});
 
 	test("shows the widgets that are on where the DM placed them, following changes (E8.6)", async () => {
