@@ -12,22 +12,22 @@
   - `bun run dev --keep` keeps the dev data from the last run and doesn't seed it again.
   - The real data folder, `apps/server/data`, is never touched.
 - **What the seed holds.**
-  - People:
-
-    | Role   | Sign in | Password         |
-    | ------ | ------- | ---------------- |
-    | Admin  | `admin` | `admin-password` |
-    | DM     | `dara`  | `dara-password`  |
-    | Player | `mira`  | `mira-password`  |
-    | Player | `tor`   | `tor-password`   |
-
-  - Ashfall (DM dara; players mira and tor):
-    - the revealed page Mill (section Wheel);
-    - the hidden page Vault (section Hoard);
-    - Mira's character page, with a hidden section of her own;
-    - all four widgets, every one with player controls on the player dashboard;
-    - the scene "Arrival".
-  - Brightwater (DM tor; player mira): the page Harbour.
+  - It covers every wiki use case of the MVP (E3, E5, E6) that the API can set up.
+    `docs/seeded-data.md` lists who is who, what is where and who sees what.
+  - People: `admin`, the DMs `dara` and `sol` (Ashfall), `mira` (player in both
+    campaigns), `tor` (player in Ashfall, DM of Brightwater) and `wren` (Brightwater).
+    Each password is the username followed by `-password`.
+  - The seed sets up:
+    - hidden pages and sections, and a revealed section on a hidden page;
+    - shares;
+    - a page in both campaigns, with a secret from each campaign;
+    - tags, metadata and thumbnails;
+    - an embedded image;
+    - links to readable, unreadable and missing pages;
+    - ordered sections;
+    - Brightwater's "new pages start hidden" setting;
+    - Ashfall's widgets and a scene.
+  - Images are plain one-colour placeholders, drawn by the seed itself (E11.7).
 - **One seed for everything.** The end-to-end tests (ADR 0032) use the same seed.
   `scripts/seed.test.ts` checks it against a real server.
 - The passwords exist only in development and tests. They are never used for a deployment.
