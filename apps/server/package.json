@@ -14,6 +14,10 @@
 	},
 	"dependencies": {
 		"@arathos/shared": "workspace:*",
+		"@arathos/widget-combat-tracker": "workspace:*",
+		"@arathos/widget-party": "workspace:*",
+		"@arathos/widget-room-code": "workspace:*",
+		"@arathos/widget-wiki": "workspace:*",
 		"drizzle-orm": "^0.45.4",
 		"hono": "^4.13.23",
 		"pino": "^10.4.0",

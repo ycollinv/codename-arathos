@@ -15,6 +15,7 @@ import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { SessionService } from "./sessions/service.ts";
+import { WidgetService } from "./widgets/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
@@ -78,6 +79,13 @@ export async function startServer(
 	registerWikiCommands(realtime, locks);
 	const liveSessions = new SessionService({ db, logger, campaigns, realtime });
 	sessions = liveSessions;
+	const widgets = new WidgetService({
+		db,
+		logger,
+		campaigns,
+		realtime,
+		isAtTable: liveSessions.isAtTable.bind(liveSessions),
+	});
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
@@ -105,9 +113,9 @@ export async function startServer(
 		locks,
 		images: new WikiImages({ db, logger, pages, dataDir: config.dataDir }),
 		sessions: liveSessions,
+		widgets,
 		dataDir: config.dataDir,
 		migrationsFolder,
-		// Live sessions arrive in milestone 4.1; until then none can be running.
 		isAnySessionLive: () => sessions?.isAnyLive() ?? false,
 	});
 	const server = Bun.serve({

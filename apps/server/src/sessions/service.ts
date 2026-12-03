@@ -83,6 +83,18 @@ export class SessionService {
 		return this.session(campaignId) !== undefined;
 	}
 
+	/** Whether this member joined the campaign's running session (E8.1). */
+	isAtTable(campaignId: string, userId: string): boolean {
+		if (!this.isLive(campaignId)) return false;
+		return (
+			this.db
+				.select({ userId: sessionMembers.userId })
+				.from(sessionMembers)
+				.where(and(eq(sessionMembers.campaignId, campaignId), eq(sessionMembers.userId, userId)))
+				.get() !== undefined
+		);
+	}
+
 	isAnyLive(): boolean {
 		return this.db.select({ id: liveSessions.campaignId }).from(liveSessions).get() !== undefined;
 	}

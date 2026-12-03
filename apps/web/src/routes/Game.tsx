@@ -17,11 +17,13 @@ import {
 	sessionQuery,
 	startSession,
 } from "../lib/sessions.ts";
+import { Dashboards, PlayerDashboard } from "./Dashboards.tsx";
 import { NotFound } from "./NotFound.tsx";
 
 /**
  * `/campaigns/:id/game` (E8.1): DMs always get the DM dashboard; players get theirs only
- * while a session is live and they have joined. Dashboards' widgets arrive with 4.2.
+ * while a session is live and they have joined. Widgets and their grids are in
+ * Dashboards.tsx (E8.2–E8.5).
  */
 export function Game() {
 	const { t } = useTranslation();
@@ -42,7 +44,10 @@ export function Game() {
 		<>
 			<h1>{t("game.title", { name: campaign.data.name })}</h1>
 			{view.role === "dm" ? (
-				<DmDashboard campaignId={campaignId} session={view} />
+				<>
+					<DmDashboard campaignId={campaignId} session={view} />
+					<Dashboards campaignId={campaignId} />
+				</>
 			) : !view.live ? (
 				<p role="status">{t("game.noSession")}</p>
 			) : !view.joined ? (
@@ -50,10 +55,7 @@ export function Game() {
 					{t("game.notJoined")} <Link to="/join">{t("game.join")}</Link>
 				</p>
 			) : (
-				<section aria-label={t("game.playerDashboard")} className="card">
-					<h2>{t("game.playerDashboard")}</h2>
-					<p className="muted">{t("game.widgetsSoon")}</p>
-				</section>
+				<PlayerDashboard campaignId={campaignId} />
 			)}
 		</>
 	);

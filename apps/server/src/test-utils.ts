@@ -18,6 +18,7 @@ import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
 import { SessionService } from "./sessions/service.ts";
+import { WidgetService } from "./widgets/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
@@ -67,6 +68,7 @@ export interface TestApp {
 	locks: SectionLocks;
 	images: WikiImages;
 	sessions: SessionService;
+	widgets: WidgetService;
 	/** Fires the lock-release timers a test scheduled (they never fire on their own). */
 	timers: { pending: Map<number, () => void>; runAll(): void };
 	/** The data folder (database and assets). */
@@ -142,6 +144,14 @@ export function createTestApp(
 		// Predictable codes: AAAAAA, then BAAAAA, CAAAAA…
 		randomInt: (max) => (codes++ % 6 === 0 ? Math.floor(codes / 6) % max : 0),
 	});
+	const widgets = new WidgetService({
+		db,
+		logger,
+		campaigns,
+		realtime,
+		now,
+		isAtTable: (id, userId) => sessions?.isAtTable(id, userId) ?? false,
+	});
 	const live = { running: false };
 	const app = createApp({
 		db,
@@ -153,6 +163,7 @@ export function createTestApp(
 		locks,
 		images,
 		sessions,
+		widgets,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
 		isAnySessionLive: () => live.running || (sessions?.isAnyLive() ?? false),
@@ -176,6 +187,7 @@ export function createTestApp(
 		locks,
 		images,
 		sessions,
+		widgets,
 		timers,
 		dataDir: dir.path,
 		live,

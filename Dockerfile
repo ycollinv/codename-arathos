@@ -13,6 +13,10 @@ COPY package.json bun.lock ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
+COPY packages/widgets/combat-tracker/package.json packages/widgets/combat-tracker/
+COPY packages/widgets/party/package.json packages/widgets/party/
+COPY packages/widgets/room-code/package.json packages/widgets/room-code/
+COPY packages/widgets/wiki/package.json packages/widgets/wiki/
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY tsconfig.base.json ./
