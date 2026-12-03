@@ -5,6 +5,7 @@ import { Button } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
+import { useRealtimeStatus } from "../app/realtime-context.tsx";
 import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
@@ -32,6 +33,8 @@ export function Game() {
 	const campaign = useQuery(campaignQuery(campaignId));
 	const session = useQuery(sessionQuery(campaignId));
 	const revoked = useLiveCampaign(campaignId);
+	// While the live connection is down, controls wait (E12.4); the banner says why.
+	const offline = useRealtimeStatus() === "reconnecting";
 
 	if (revoked) return <NotFound />;
 	const error = campaign.error ?? session.error;
@@ -42,7 +45,7 @@ export function Game() {
 
 	const view = session.data;
 	return (
-		<>
+		<div inert={offline} aria-busy={offline} className="game">
 			<h1>{t("game.title", { name: campaign.data.name })}</h1>
 			{view.role === "dm" ? (
 				<>
@@ -59,7 +62,7 @@ export function Game() {
 			) : (
 				<PlayerDashboard campaignId={campaignId} />
 			)}
-		</>
+		</div>
 	);
 }
 

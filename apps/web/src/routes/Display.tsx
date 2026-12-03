@@ -180,6 +180,7 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 	const byId = new Map(content.widgets.map((widget) => [widget.id, widget]));
 	return (
 		<main className="display-view" aria-label={t("display.view")}>
+			{content.widgets.length === 0 && <p className="display-empty muted">{t("display.empty")}</p>}
 			<DisplayCanvas layout={content.layout} label={t("display.canvas")}>
 				{(item, layer) => {
 					const widget = byId.get(item.i);

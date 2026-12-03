@@ -1,0 +1,18 @@
+{
+	"name": "@arathos/e2e",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"e2e": "playwright test",
+		"server": "bun server.ts"
+	},
+	"dependencies": {
+		"@arathos/shared": "workspace:*"
+	},
+	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
+		"@playwright/test": "^1.65.2"
+	}
+}

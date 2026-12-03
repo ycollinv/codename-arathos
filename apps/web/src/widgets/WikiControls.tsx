@@ -129,7 +129,6 @@ function FindSection({ campaignId, widgetId }: { campaignId: string; widgetId: s
 	return (
 		<>
 			<Form
-				role="search"
 				onSubmit={(event) => {
 					event.preventDefault();
 					setQuery(formValues(event.currentTarget, "q").q);

@@ -17,6 +17,7 @@ COPY packages/widgets/combat-tracker/package.json packages/widgets/combat-tracke
 COPY packages/widgets/party/package.json packages/widgets/party/
 COPY packages/widgets/room-code/package.json packages/widgets/room-code/
 COPY packages/widgets/wiki/package.json packages/widgets/wiki/
+COPY e2e/package.json e2e/
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY tsconfig.base.json ./
