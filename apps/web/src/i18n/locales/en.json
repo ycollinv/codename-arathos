@@ -109,6 +109,9 @@
 			"pinned": "Your DM pinned this widget, so its content can't be replaced right now.",
 			"full": "This widget is full. Remove an entry first."
 		},
+		"command": {
+			"conflict": "Someone changed this while you were offline, so your change wasn't applied. Check it and try again."
+		},
 		"scene": {
 			"too_many": "This campaign already has as many scenes as it can hold. Delete one first."
 		}

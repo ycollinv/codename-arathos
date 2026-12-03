@@ -41,6 +41,7 @@ import { ResetPassword } from "../routes/ResetPassword.tsx";
 import { SignIn } from "../routes/SignIn.tsx";
 import { WikiHome } from "../routes/WikiHome.tsx";
 import { WikiSearch } from "../routes/WikiSearch.tsx";
+import { EditingProvider } from "./editing.tsx";
 import { useLogger } from "./logger-context.tsx";
 import { useRealtime, useRealtimeStatus } from "./realtime-context.tsx";
 
@@ -156,6 +157,7 @@ function ConnectionBanner() {
 
 function RootLayout() {
 	const { t } = useTranslation();
+	const offline = useRealtimeStatus() === "reconnecting";
 	const pathname = useRouterState({ select: (state) => state.location.pathname });
 	// A display is a screen at the table: no header, no account (E7.2).
 	if (pathname === "/display" || pathname.startsWith("/display/")) return <Outlet />;
@@ -171,9 +173,14 @@ function RootLayout() {
 				<Navigation />
 			</header>
 			<ConnectionBanner />
-			<main id="main" className="app-main">
-				<Outlet />
-			</main>
+			<EditingProvider>
+				{(editing) => (
+					// While reconnecting, controls wait; open editors stay usable (E10.2, E10.5).
+					<main id="main" className="app-main" inert={offline && !editing} aria-busy={offline}>
+						<Outlet />
+					</main>
+				)}
+			</EditingProvider>
 		</>
 	);
 }

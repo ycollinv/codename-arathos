@@ -123,6 +123,7 @@ export class WidgetService {
 				id: row.id,
 				type: row.type as WidgetType,
 				number: row.number,
+				version: row.version,
 				view: this.controlView(row, campaignId, userId),
 			})),
 			layout: this.layout(campaignId, "player", new Set(visible.map((row) => row.id))),
@@ -488,10 +489,19 @@ export class WidgetService {
 		return { row, dm };
 	}
 
+	/**
+	 * Refuses a command resent after a drop when the widget changed since its sender saw it
+	 * (E10.3). Unknown widgets are left to the command, which answers 404.
+	 */
+	assertVersion(campaignId: string, widgetId: string, version: number): void {
+		const row = this.rows(campaignId).find((r) => r.id === widgetId);
+		if (row !== undefined && row.version !== version) throw new AppError("command.conflict");
+	}
+
 	private saveState(widgetId: string, state: WikiState | PartyState | CombatState): void {
 		this.db
 			.update(widgetInstances)
-			.set({ state: JSON.stringify(state) })
+			.set({ state: JSON.stringify(state), version: sql`${widgetInstances.version} + 1` })
 			.where(eq(widgetInstances.id, widgetId))
 			.run();
 	}
@@ -699,6 +709,7 @@ export class WidgetService {
 							: {
 									enabled: true,
 									state: JSON.stringify(valid.success ? valid.data : definition.initialState()),
+									version: sql`${widgetInstances.version} + 1`,
 								},
 					)
 					.where(eq(widgetInstances.id, row.id))
@@ -812,6 +823,7 @@ function toDmWidget(row: Row): Omit<DmWidget, "view"> {
 		number: row.number,
 		enabled: row.enabled,
 		showOnPlayer: row.showOnPlayer,
+		version: row.version,
 	};
 }
 

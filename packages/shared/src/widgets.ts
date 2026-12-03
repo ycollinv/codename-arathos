@@ -62,6 +62,8 @@ export const dmWidgetSchema = z.object({
 	number: z.number().int().min(1),
 	enabled: z.boolean(),
 	showOnPlayer: z.boolean(),
+	/** Goes up with every change to the widget's state (E10.3). */
+	version: z.number().int().optional(),
 	/** The widget's own view for this viewer, projected by the server (ADR 0029). */
 	view: z.unknown().optional(),
 });
@@ -72,6 +74,7 @@ export const playerWidgetSchema = dmWidgetSchema.pick({
 	id: true,
 	type: true,
 	number: true,
+	version: true,
 	view: true,
 });
 export type PlayerWidget = z.infer<typeof playerWidgetSchema>;
@@ -117,6 +120,17 @@ export const updateWidgetRequestSchema = z
 	.object({ enabled: z.boolean().optional(), showOnPlayer: z.boolean().optional() })
 	.refine((body) => body.enabled !== undefined || body.showOnPlayer !== undefined);
 export const saveLayoutRequestSchema = z.object({ layout: dashboardLayoutSchema });
+
+/**
+ * What every widget command names: the campaign, the widget, and the widget's version as
+ * the sender last saw it. A command resent after a drop is refused with
+ * `command.conflict` when the widget changed since (E10.3, ADR 0033).
+ */
+export const widgetTargetShape = {
+	campaignId: z.string().min(1),
+	widgetId: z.string().min(1),
+	version: z.number().int().min(1).optional(),
+};
 
 /** Widgets or dashboards changed; clients fetch their own view again. */
 export const WIDGETS_CHANGED = "widgets.changed";

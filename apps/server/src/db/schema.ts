@@ -385,6 +385,8 @@ export const widgetInstances = sqliteTable(
 		enabled: integer("enabled", { mode: "boolean" }).notNull(),
 		showOnPlayer: integer("show_on_player", { mode: "boolean" }).notNull(),
 		state: text("state").notNull(),
+		/** Goes up with every state change; resent commands check it (E10.3). */
+		version: integer("version").notNull().default(1),
 		createdAt: integer("created_at").notNull(),
 	},
 	(table) => [

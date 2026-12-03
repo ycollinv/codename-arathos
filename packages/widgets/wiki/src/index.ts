@@ -1,4 +1,4 @@
-import type { WidgetDefinition } from "@arathos/shared";
+import { type WidgetDefinition, widgetTargetShape } from "@arathos/shared";
 import { z } from "zod";
 
 /**
@@ -22,7 +22,7 @@ export const wikiWidget: WidgetDefinition<WikiState> = {
 export const WIKI_WIDGET_SEND = "widget.wiki.send";
 export const WIKI_WIDGET_CLEAR = "widget.wiki.clear";
 export const WIKI_WIDGET_PIN = "widget.wiki.pin";
-const target = { campaignId: z.string().min(1), widgetId: z.string().min(1) };
+const target = widgetTargetShape;
 export const wikiSendSchema = z.object({ ...target, sectionId: z.string().min(1) });
 export const wikiClearSchema = z.object(target);
 export const wikiPinSchema = z.object({ ...target, pinned: z.boolean() });

@@ -30,11 +30,14 @@ export function parseCombat(raw: unknown): CombatView {
 export function CombatControls({
 	campaignId,
 	widgetId,
+	version,
 	view: raw,
 	isDm,
 }: {
 	campaignId: string;
 	widgetId: string;
+	/** The widget's version as last fetched; resent commands check it (E10.3). */
+	version?: number | undefined;
 	view: unknown;
 	isDm: boolean;
 }) {
@@ -43,13 +46,14 @@ export function CombatControls({
 	const realtime = useRealtime();
 	const queryClient = useQueryClient();
 	const view = parseCombat(raw);
-	const target = { campaignId, widgetId };
+	const ids = { campaignId, widgetId };
+	const target = { ...ids, version };
 	const run = useMutation({
 		mutationFn: ({ type, payload = {} }: { type: string; payload?: object }) =>
 			realtime.command(
 				type,
 				{ ...target, ...payload },
-				logger.action("widget.combat_tracker.command_sent", { ...target, type }),
+				logger.action("widget.combat_tracker.command_sent", { ...ids, type }),
 			),
 		onSettled: () => void queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] }),
 	});

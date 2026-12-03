@@ -306,7 +306,8 @@ export class RealtimeClient {
 		this.setStatus("open");
 		this.startHeartbeat();
 		if (this.topics.size > 0) this.sendSubscribe([...this.topics.keys()]);
-		for (const command of this.commands.values()) this.send(command.message);
+		// Sent again after a drop: the server refuses them if what they change moved on (E10.3).
+		for (const command of this.commands.values()) this.send({ ...command.message, resent: true });
 	}
 
 	private startHeartbeat(): void {

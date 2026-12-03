@@ -396,6 +396,23 @@ describe("the combat tracker (E9.5)", () => {
 		);
 	});
 
+	test("a change refused because the table moved on while offline is explained (E10.3)", async () => {
+		dmRoutes([{ ...tracker(null), version: 7 }]);
+		renderApp("/campaigns/c1/game");
+		const socket = await act(() =>
+			liveSocket(player.id, { "widget.combat_tracker.sort": "command.conflict" }),
+		);
+		const grid = await screen.findByRole("region", { name: "Your dashboard" });
+		await userEvent.click(await within(grid).findByRole("button", { name: "Sort by value" }));
+		expect((await within(grid).findByRole("alert")).textContent).toContain(
+			"changed this while you were offline",
+		);
+		// Commands carry the version the sender saw.
+		expect(commands(socket)).toEqual([
+			["widget.combat_tracker.sort", { campaignId: "c1", widgetId: "w7", version: 7 }],
+		]);
+	});
+
 	test("players don't control the highlight", async () => {
 		fakeApi({
 			...signedInAs(player),

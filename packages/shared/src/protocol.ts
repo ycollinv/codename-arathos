@@ -44,6 +44,8 @@ export const clientMessageSchema = z.discriminatedUnion("kind", [
 		type: messageTypeSchema,
 		payload: z.unknown(),
 		correlationId: correlationIdSchema.optional(),
+		/** Set when the client sends it again after a drop (E10.3). */
+		resent: z.boolean().optional(),
 	}),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;

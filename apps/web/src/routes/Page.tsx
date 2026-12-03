@@ -17,9 +17,10 @@ import { Link as RouterLink, useParams, useRouter } from "@tanstack/react-router
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox } from "react-aria-components";
 import { useTranslation } from "react-i18next";
+import { useOpenEditor } from "../app/editing.tsx";
 import { useLiveCampaign } from "../app/live.ts";
 import { useLogger } from "../app/logger-context.tsx";
-import { useRealtime } from "../app/realtime-context.tsx";
+import { useRealtime, useRealtimeStatus } from "../app/realtime-context.tsx";
 import { ConfirmButton } from "../components/ConfirmButton.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { Loading } from "../components/Loading.tsx";
@@ -28,6 +29,7 @@ import { TextInput } from "../components/TextInput.tsx";
 import { ApiError } from "../lib/api.ts";
 import { meQuery } from "../lib/auth.ts";
 import { campaignsQuery } from "../lib/campaigns.ts";
+import { dropLocalDraft, keepLocalDraft, localDraft } from "../lib/local-drafts.ts";
 import { renderMarkdown, sectionAnchor } from "../lib/markdown.tsx";
 import {
 	addToCampaign,
@@ -199,6 +201,8 @@ interface EditorProps {
 /** The section editor with its rendered preview beside it (E5.5, ADR 0021). */
 function SectionEditor(props: EditorProps) {
 	const { t } = useTranslation();
+	useOpenEditor();
+	const offline = useRealtimeStatus() === "reconnecting";
 	const [title, setTitleState] = useState(props.initialTitle);
 	const [markdown, setMarkdownState] = useState(props.initialMarkdown);
 	const setTitle = (value: string) => {
@@ -284,6 +288,8 @@ function SectionEditor(props: EditorProps) {
 				data-variant="primary"
 				onPress={() => props.onSave({ title, markdown, hidden })}
 				isPending={props.isPending}
+				// Saving waits for the connection; typing goes on, kept as a draft (E10.5).
+				isDisabled={offline}
 			>
 				{t("page.save")}
 			</Button>{" "}
@@ -402,30 +408,38 @@ function Section({
 			),
 		onSuccess: () => {
 			clearTimeout(autosave.current);
+			dropLocal();
 			setEditing(null);
 			void refresh();
 		},
 	});
+	const userId = me.data?.id ?? "";
+	const dropLocal = () => dropLocalDraft(userId, section.id);
 	const startEditing = async () => {
 		setNotice(null);
 		try {
 			const result = lockResultSchema.parse(await realtime.command(WIKI_LOCK, ref));
 			sawMyLock.current = false;
-			setEditing({ draft: result.draft, key: Date.now() });
+			// The server's draft first; this browser's copy if the server has none (E10.5).
+			const draft = result.draft ?? localDraft(userId, section.id);
+			setEditing({ draft, key: Date.now() });
 		} catch (error) {
 			setNotice(error);
 		}
 	};
 	const stopEditing = (discard: boolean) => {
 		clearTimeout(autosave.current);
+		if (discard) dropLocal();
 		void realtime.command(WIKI_UNLOCK, { ...ref, discard }).catch(() => undefined);
 		setEditing(null);
 	};
 	const discardDraft = async () => {
+		dropLocal();
 		await realtime.command(WIKI_UNLOCK, { ...ref, discard: true }).catch(() => undefined);
 		await startEditing();
 	};
 	const saveDraft = (content: { title: string; markdown: string }) => {
+		keepLocalDraft(userId, section.id, { ...content, baseVersion: section.version });
 		clearTimeout(autosave.current);
 		autosave.current = setTimeout(() => {
 			void realtime.command(WIKI_DRAFT, { ...ref, ...content }).catch(() => undefined);

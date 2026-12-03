@@ -1,4 +1,4 @@
-import type { WidgetDefinition } from "@arathos/shared";
+import { type WidgetDefinition, widgetTargetShape } from "@arathos/shared";
 import { z } from "zod";
 
 /**
@@ -36,7 +36,7 @@ export const COMBAT_SORT = "widget.combat_tracker.sort";
 export const COMBAT_HIGHLIGHT = "widget.combat_tracker.highlight";
 export const COMBAT_STEP = "widget.combat_tracker.step";
 
-const target = { campaignId: z.string().min(1), widgetId: z.string().min(1) };
+const target = widgetTargetShape;
 export const combatTargetSchema = z.object(target);
 export const combatAddSchema = z.object({ ...target, name: text, value: text });
 export const combatEntryTargetSchema = z.object({ ...target, entryId: z.string().min(1) });

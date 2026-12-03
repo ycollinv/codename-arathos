@@ -247,11 +247,16 @@ describe("commands", () => {
 		realtime.connect("u1");
 		FakeSocket.last.open();
 		void realtime.command("test.do", {});
-		const id = FakeSocket.last.sentOfKind("command")[0]?.["id"];
+		const first = FakeSocket.last.sentOfKind("command")[0];
+		expect(first?.["resent"]).toBeUndefined();
 		FakeSocket.last.drop();
 		vi.advanceTimersByTime(1000);
 		FakeSocket.last.open();
-		expect(FakeSocket.last.sentOfKind("command")[0]?.["id"]).toBe(id);
+		// Marked as resent, so the server can refuse it if things moved on (E10.3).
+		expect(FakeSocket.last.sentOfKind("command")[0]).toMatchObject({
+			id: first?.["id"],
+			resent: true,
+		});
 	});
 
 	test("commands are rejected when the tab disconnects", async () => {

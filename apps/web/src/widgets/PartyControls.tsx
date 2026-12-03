@@ -37,10 +37,13 @@ export const partyImageUrl = (campaignId: string, widgetId: string, entryId: str
 export function PartyControls({
 	campaignId,
 	widgetId,
+	version,
 	view: raw,
 }: {
 	campaignId: string;
 	widgetId: string;
+	/** The widget's version as last fetched; resent commands check it (E10.3). */
+	version?: number | undefined;
 	view: unknown;
 }) {
 	const { t } = useTranslation();
@@ -50,14 +53,15 @@ export function PartyControls({
 	const parsed = partyViewSchema.safeParse(raw);
 	const view: PartyView = parsed.success ? parsed.data : { entries: [] };
 	const refresh = () => void queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] });
-	const target = { campaignId, widgetId };
+	const ids = { campaignId, widgetId };
+	const target = { ...ids, version };
 	const edit = useMutation({
 		mutationFn: (change: { entryId: string; field: PartyField; text: string }) =>
 			realtime.command(
 				PARTY_EDIT,
 				{ ...target, ...change },
 				logger.action("widget.party.edit_submitted", {
-					...target,
+					...ids,
 					entryId: change.entryId,
 					field: change.field,
 				}),
@@ -69,7 +73,7 @@ export function PartyControls({
 			realtime.command(
 				PARTY_REMOVE,
 				{ ...target, entryId },
-				logger.action("widget.party.remove_pressed", { ...target, entryId }),
+				logger.action("widget.party.remove_pressed", { ...ids, entryId }),
 			),
 		onSettled: refresh,
 	});
@@ -102,13 +106,21 @@ export function PartyControls({
 					);
 				})}
 			</ul>
-			<AddEntry campaignId={campaignId} widgetId={widgetId} />
+			<AddEntry campaignId={campaignId} widgetId={widgetId} version={version} />
 		</div>
 	);
 }
 
 /** Adding an entry: search for a page I can read and pick it (E9.4). */
-function AddEntry({ campaignId, widgetId }: { campaignId: string; widgetId: string }) {
+function AddEntry({
+	campaignId,
+	widgetId,
+	version,
+}: {
+	campaignId: string;
+	widgetId: string;
+	version?: number | undefined;
+}) {
 	const { t } = useTranslation();
 	const logger = useLogger();
 	const realtime = useRealtime();
@@ -120,7 +132,7 @@ function AddEntry({ campaignId, widgetId }: { campaignId: string; widgetId: stri
 		mutationFn: (pageId: string) =>
 			realtime.command(
 				PARTY_ADD,
-				{ campaignId, widgetId, pageId },
+				{ campaignId, widgetId, version, pageId },
 				logger.action("widget.party.add_pressed", { campaignId, widgetId }),
 			),
 		onSuccess: () => setQuery(""),
