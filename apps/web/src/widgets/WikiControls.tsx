@@ -25,11 +25,14 @@ import { Markdown, ResourceControls } from "../routes/Page.tsx";
 export function WikiControls({
 	campaignId,
 	widgetId,
+	version,
 	view: raw,
 	isDm,
 }: {
 	campaignId: string;
 	widgetId: string;
+	/** The widget's version as last fetched; resent commands check it (E10.3). */
+	version?: number | undefined;
 	view: unknown;
 	isDm: boolean;
 }) {
@@ -40,23 +43,20 @@ export function WikiControls({
 	const parsed = wikiControlViewSchema.safeParse(raw);
 	const view: WikiControlView = parsed.success ? parsed.data : { current: null, pinned: false };
 	const refresh = () => void queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] });
-	const target = { campaignId, widgetId };
+	const ids = { campaignId, widgetId };
+	const target = { ...ids, version };
 	const pin = useMutation({
 		mutationFn: (pinned: boolean) =>
 			realtime.command(
 				WIKI_WIDGET_PIN,
 				{ ...target, pinned },
-				logger.action("widget.wiki.pin_pressed", { ...target, pinned }),
+				logger.action("widget.wiki.pin_pressed", { ...ids, pinned }),
 			),
 		onSettled: refresh,
 	});
 	const clear = useMutation({
 		mutationFn: () =>
-			realtime.command(
-				WIKI_WIDGET_CLEAR,
-				target,
-				logger.action("widget.wiki.clear_pressed", target),
-			),
+			realtime.command(WIKI_WIDGET_CLEAR, target, logger.action("widget.wiki.clear_pressed", ids)),
 		onSettled: refresh,
 	});
 	const error = pin.error ?? clear.error;
@@ -102,14 +102,22 @@ export function WikiControls({
 			{!isDm && view.pinned ? (
 				<p className="muted">{t("wikiWidget.pinnedForPlayers")}</p>
 			) : (
-				<FindSection campaignId={campaignId} widgetId={widgetId} />
+				<FindSection campaignId={campaignId} widgetId={widgetId} version={version} />
 			)}
 		</div>
 	);
 }
 
 /** Search, then open a page to read its sections and send one (E9.2). */
-function FindSection({ campaignId, widgetId }: { campaignId: string; widgetId: string }) {
+function FindSection({
+	campaignId,
+	widgetId,
+	version,
+}: {
+	campaignId: string;
+	widgetId: string;
+	version?: number | undefined;
+}) {
 	const { t } = useTranslation();
 	const [query, setQuery] = useState("");
 	const [pageId, setPageId] = useState<string>();
@@ -121,6 +129,7 @@ function FindSection({ campaignId, widgetId }: { campaignId: string; widgetId: s
 			<PageSections
 				campaignId={campaignId}
 				widgetId={widgetId}
+				version={version}
 				pageId={pageId}
 				onBack={() => setPageId(undefined)}
 			/>
@@ -158,11 +167,13 @@ function FindSection({ campaignId, widgetId }: { campaignId: string; widgetId: s
 function PageSections({
 	campaignId,
 	widgetId,
+	version,
 	pageId,
 	onBack,
 }: {
 	campaignId: string;
 	widgetId: string;
+	version?: number | undefined;
 	pageId: string;
 	onBack: () => void;
 }) {
@@ -175,7 +186,7 @@ function PageSections({
 		mutationFn: (sectionId: string) =>
 			realtime.command(
 				WIKI_WIDGET_SEND,
-				{ campaignId, widgetId, sectionId },
+				{ campaignId, widgetId, version, sectionId },
 				logger.action("widget.wiki.send_pressed", { campaignId, widgetId, sectionId }),
 			),
 		onSettled: () => void queryClient.invalidateQueries({ queryKey: ["campaigns", campaignId] }),

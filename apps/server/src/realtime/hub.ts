@@ -12,7 +12,7 @@ import type { z } from "zod";
 import type { Db } from "../db/client.ts";
 import { processedCommands } from "../db/schema.ts";
 import { AppError } from "../http/errors.ts";
-import { runWithLogContext } from "../logging/context.ts";
+import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
 
 /** Who a connection belongs to. */
@@ -47,6 +47,8 @@ export interface CommandContext {
 	/** The connection the command came on: locks end when it drops (E5.6). */
 	connectionId: string;
 	correlationId: string;
+	/** The client sent it again after a drop (E10.3). */
+	resent: boolean;
 }
 
 /**
@@ -244,7 +246,13 @@ export class RealtimeHub implements Realtime {
 	}
 
 	/** Sends an event to every subscriber, projected for each; held until a command commits. */
-	publish(topic: Topic, type: string, payload: unknown = {}, correlationId?: string): void {
+	publish(
+		topic: Topic,
+		type: string,
+		payload: unknown = {},
+		// Events carry the correlation ID of the request or command that caused them (E13.3).
+		correlationId: string | undefined = currentLogContext()?.correlationId,
+	): void {
 		if (this.pending !== undefined) {
 			this.pending.push({ topic, type, payload, correlationId });
 			return;
@@ -357,6 +365,7 @@ export class RealtimeHub implements Realtime {
 			viewer: connection.viewer,
 			connectionId: connection.id,
 			correlationId: message.correlationId ?? crypto.randomUUID(),
+			resent: message.resent === true,
 		};
 		const remember = (resultJson: string | null, errorCode: string | null) =>
 			this.db

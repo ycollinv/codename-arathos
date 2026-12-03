@@ -4,7 +4,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { apiError, fakeApi, json, noContent, player, signedInAs } from "../test/fake-api.ts";
-import { liveSocket } from "../test/fake-socket.ts";
+import { FakeSocket, liveSocket } from "../test/fake-socket.ts";
 import { renderApp } from "../test/render-app.tsx";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -342,5 +342,64 @@ describe("images in the editor (E5.9)", () => {
 		);
 		const preview = within(editor).getByRole("region", { name: "Preview" });
 		expect(within(preview).getByRole("img", { name: "keep.png" })).toBeTruthy();
+	});
+});
+
+describe("offline writing (E10.2, E10.5)", () => {
+	afterEach(() => localStorage.clear());
+
+	test("an open editor stays usable while reconnecting; the text is kept in the browser", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(
+					page([
+						section({ title: "Notes", markdown: "saved text", rights: { ...rights, edit: true } }),
+					]),
+				),
+		});
+		const first = renderApp("/campaigns/c1/pages/p1");
+		const socket = await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
+		const main = document.getElementById("main") as HTMLElement;
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		const editor = await screen.findByRole("region", { name: "Editing Notes" });
+		await typeMarkdown(editor, "written offline");
+		act(() => socket.drop());
+		await waitFor(() => expect(main.getAttribute("aria-busy")).toBe("true"));
+		// The editor is open, so the page stays usable; saving waits for the connection.
+		expect(main.hasAttribute("inert")).toBe(false);
+		expect(
+			(within(editor).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled,
+		).toBe(true);
+		first.unmount();
+		FakeSocket.instances.splice(0);
+
+		// A reload: the server has no draft (the lock was lost), this browser still has the text.
+		renderApp("/campaigns/c1/pages/p1");
+		await act(() => liveSocket(player.id, { "wiki.lock": { draft: null } }));
+		await userEvent.click(await screen.findByRole("button", { name: "Edit Notes" }));
+		const again = await screen.findByRole("region", { name: "Editing Notes" });
+		expect(within(again).getByText("Resumed your unsaved draft.")).toBeTruthy();
+		await waitFor(() =>
+			expect(again.querySelector(".cm-content")?.textContent).toBe("written offline"),
+		);
+		// Discarding drops this browser's copy too.
+		await userEvent.click(within(again).getByRole("button", { name: "Cancel" }));
+		expect(Object.keys(localStorage).filter((k) => k.startsWith("arathos:draft:"))).toEqual([]);
+	});
+
+	test("other controls wait while reconnecting", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1/pages/p1": () =>
+				json(page([section({ title: "Notes", rights: { ...rights, edit: true } })])),
+		});
+		renderApp("/campaigns/c1/pages/p1");
+		const socket = await act(() => liveSocket(player.id));
+		await screen.findByRole("button", { name: "Edit Notes" });
+		const main = document.getElementById("main") as HTMLElement;
+		expect(main.hasAttribute("inert")).toBe(false);
+		act(() => socket.drop());
+		await waitFor(() => expect(main.hasAttribute("inert")).toBe(true));
 	});
 });

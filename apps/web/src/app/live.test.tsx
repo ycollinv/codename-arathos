@@ -150,6 +150,69 @@ describe("live pages", () => {
 		expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
 	});
 
+	test("only one campaign is open at a time: leaving one stops following it (E8.1)", async () => {
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1": () => json(summary("Ashfall")),
+			"GET /api/campaigns/c2": () => json({ ...summary("Brightwater"), id: "c2" }),
+			"GET /api/campaigns/c1/members": () => json({ members }),
+			"GET /api/campaigns/c2/members": () => json({ members }),
+		});
+		const { router } = renderApp("/campaigns/c1");
+		const socket = await openSocket();
+		await subscribedTo(socket, "campaign:c1");
+		await act(() =>
+			router.navigate({ to: "/campaigns/$campaignId", params: { campaignId: "c2" } }),
+		);
+		await screen.findByRole("heading", { name: "Brightwater" });
+		await subscribedTo(socket, "campaign:c2");
+		await waitFor(() =>
+			expect(
+				socket
+					.sentOfKind("unsubscribe")
+					.some((m) => (m["topics"] as string[]).includes("campaign:c1")),
+			).toBe(true),
+		);
+	});
+
+	test("a role change switches the open game view between dashboards (E3.4)", async () => {
+		let role: "dm" | "player" = "player";
+		fakeApi({
+			...signedInAs(player),
+			"GET /api/campaigns/c1": () => json(summary("Ashfall", role)),
+			"GET /api/campaigns/c1/session": () =>
+				json(
+					role === "dm"
+						? { role, live: true, code: "K7MQ2X", members: [], displays: [] }
+						: { role, live: true, joined: true },
+				),
+			"GET /api/campaigns/c1/dashboard": () =>
+				json(
+					role === "dm"
+						? { role, widgets: [], layouts: { dm: [], player: [], display: [] } }
+						: { role, widgets: [], layout: [] },
+				),
+			"GET /api/campaigns/c1/scenes": () => json({ scenes: [] }),
+		});
+		renderApp("/campaigns/c1/game");
+		expect(await screen.findByText("Nothing here yet. Your DM chooses what appears.")).toBeTruthy();
+		const socket = await openSocket();
+		await subscribedTo(socket, "campaign:c1");
+		role = "dm";
+		act(() =>
+			socket.receive({
+				v: 1,
+				kind: "event",
+				topic: "campaign:c1",
+				seq: 1,
+				type: "campaign.members_changed",
+				payload: {},
+			}),
+		);
+		expect(await screen.findByRole("button", { name: "Add widget" })).toBeTruthy();
+		expect(screen.queryByText("Nothing here yet. Your DM chooses what appears.")).toBeNull();
+	});
+
 	test("a later snapshot (after a reconnect) refetches what may have been missed", async () => {
 		const get = vi.fn().mockResolvedValue(json(summary("Sunken Crown")));
 		fakeApi({

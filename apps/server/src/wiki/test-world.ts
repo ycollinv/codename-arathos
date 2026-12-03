@@ -1,4 +1,10 @@
-import { createUser, jsonRequest, type TestApp } from "../test-utils.ts";
+import { createUser, jsonRequest, signIn, type TestApp } from "../test-utils.ts";
+
+function adminId(t: TestApp): string {
+	const admin = t.db.query.users.findFirst({ where: (u, { eq }) => eq(u.isAdmin, true) }).sync();
+	if (admin === undefined) throw new Error("no admin");
+	return admin.id;
+}
 
 /**
  * A small instance for wiki tests (ADR 0020):
@@ -6,6 +12,7 @@ import { createUser, jsonRequest, type TestApp } from "../test-utils.ts";
  * - Campaign A: `dmA` (DM), `playerA`, `playerA2`, and `dmB` as a player.
  * - Campaign B: `dmB` (DM), `playerB`.
  * - Campaign C: `outsider` (DM), in no other campaign.
+ * - `admin`: the instance admin, in no campaign (E1.7).
  */
 export async function createWorld(t: TestApp) {
 	const people = {
@@ -15,6 +22,10 @@ export async function createWorld(t: TestApp) {
 		playerA2: await createUser(t, "player-a2"),
 		playerB: await createUser(t, "player-b"),
 		outsider: await createUser(t, "outsider"),
+		admin: {
+			cookie: await signIn(t, "admin", "admin-password"),
+			user: { id: adminId(t) },
+		},
 	};
 	const a = t.campaigns.create(people.dmA.user.id, "Ashfall").id;
 	const b = t.campaigns.create(people.dmB.user.id, "Brightwater").id;

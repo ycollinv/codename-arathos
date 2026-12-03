@@ -48,3 +48,4 @@ records _why_ a choice was made and what it rules out.
 | [0030](0030-party-widget.md)                    | Party widget                                                   | Accepted |
 | [0031](0031-combat-tracker.md)                  | Combat tracker                                                 | Accepted |
 | [0032](0032-end-to-end-load-and-ui-states.md)   | End-to-end tests, load test and UI states                      | Accepted |
+| [0033](0033-mvp-closeout.md)                    | MVP closeout: offline writing, resend conflicts, correlation   | Accepted |

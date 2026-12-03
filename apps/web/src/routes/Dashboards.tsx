@@ -328,20 +328,40 @@ function WidgetControls({
 	isDm,
 }: {
 	campaignId: string;
-	widget: { id: string; type: WidgetType; view?: unknown };
+	widget: { id: string; type: WidgetType; version?: number | undefined; view?: unknown };
 	isDm: boolean;
 }) {
+	const { version } = widget;
 	if (widget.type === "room-code")
 		return isDm ? <RoomCodeControls campaignId={campaignId} /> : null;
 	if (widget.type === "wiki") {
 		return (
-			<WikiControls campaignId={campaignId} widgetId={widget.id} view={widget.view} isDm={isDm} />
+			<WikiControls
+				campaignId={campaignId}
+				widgetId={widget.id}
+				version={version}
+				view={widget.view}
+				isDm={isDm}
+			/>
 		);
 	}
 	if (widget.type === "party") {
-		return <PartyControls campaignId={campaignId} widgetId={widget.id} view={widget.view} />;
+		return (
+			<PartyControls
+				campaignId={campaignId}
+				widgetId={widget.id}
+				version={version}
+				view={widget.view}
+			/>
+		);
 	}
 	return (
-		<CombatControls campaignId={campaignId} widgetId={widget.id} view={widget.view} isDm={isDm} />
+		<CombatControls
+			campaignId={campaignId}
+			widgetId={widget.id}
+			version={version}
+			view={widget.view}
+			isDm={isDm}
+		/>
 	);
 }

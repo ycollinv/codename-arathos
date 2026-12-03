@@ -1,4 +1,4 @@
-import type { WidgetDefinition } from "@arathos/shared";
+import { type WidgetDefinition, widgetTargetShape } from "@arathos/shared";
 import { z } from "zod";
 
 /**
@@ -34,7 +34,7 @@ export const partyWidget: WidgetDefinition<PartyState> = {
 export const PARTY_ADD = "widget.party.add";
 export const PARTY_REMOVE = "widget.party.remove";
 export const PARTY_EDIT = "widget.party.edit";
-const target = { campaignId: z.string().min(1), widgetId: z.string().min(1) };
+const target = widgetTargetShape;
 export const partyAddSchema = z.object({ ...target, pageId: z.string().min(1) });
 export const partyRemoveSchema = z.object({ ...target, entryId: z.string().min(1) });
 export const partyEditSchema = z.object({

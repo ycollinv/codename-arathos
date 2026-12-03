@@ -11,7 +11,8 @@ import { createWorld, type World } from "./test-world.ts";
  */
 
 type Person = keyof World["people"];
-const PLAYERS: Person[] = ["playerA", "playerA2", "playerB", "dmB", "outsider"];
+// The admin is no exception: in no campaign, they read nothing in one (E1.7).
+const PLAYERS: Person[] = ["playerA", "playerA2", "playerB", "dmB", "outsider", "admin"];
 
 let t: TestApp;
 let w: World;
@@ -235,7 +236,9 @@ describe("no secret reaches a player", () => {
 
 		test(`over the WebSocket, as ${who}`, () => {
 			const seen = sockets.get(who)?.messages.join("\n") ?? "";
-			expect(seen).toContain("snapshot");
+			// Members get their campaigns' snapshots; the admin, in none, gets none (E1.7).
+			if (who === "admin") expect(seen).not.toContain("snapshot");
+			else expect(seen).toContain("snapshot");
 			for (const marker of forbiddenFor(who)) expect(seen).not.toContain(marker);
 			for (const id of neverReadable.get(who) ?? []) expect(seen).not.toContain(id);
 			expect(seen).not.toContain("notify");

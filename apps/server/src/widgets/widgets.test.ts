@@ -128,7 +128,7 @@ describe("toggling and the player dashboard (E8.3, E8.4)", () => {
 		const { view } = await dashboard("playerA");
 		expect(view).toEqual({
 			role: "player",
-			widgets: [{ id: shown.id, type: "party", number: 1, view: { entries: [] } }],
+			widgets: [{ id: shown.id, type: "party", number: 1, version: 1, view: { entries: [] } }],
 			layout: [place(shown.id)],
 		});
 		// Someone who didn't join sees nothing either.

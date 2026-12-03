@@ -27,6 +27,14 @@ test("a DM, two players and a display play a session", async ({ browser }) => {
 		await expect(player.getByRole("heading", { name: "Ashfall: game" })).toBeVisible();
 	}
 	await expect(dm.getByRole("list", { name: "Players" })).toContainText("mira");
+
+	// Reloads are harmless: the display reconnects from its URL, the player stays at the table (E10.4).
+	await display.reload();
+	await expect(display.getByText("Connected")).toBeVisible();
+	await expect(display.getByRole("region", { name: "Room code" })).toContainText(code);
+	await mira.reload();
+	await expect(mira.getByRole("heading", { name: "Ashfall: game" })).toBeVisible();
+	await expect(mira.getByRole("region", { name: "Your dashboard" })).toBeVisible();
 	const dmGrid = dm.getByRole("region", { name: "Your dashboard" });
 	const miraGrid = mira.getByRole("region", { name: "Your dashboard" });
 

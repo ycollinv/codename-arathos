@@ -53,6 +53,7 @@ export const ERROR_STATUS = {
 	"scene.too_many": 409,
 	"widget.pinned": 409,
 	"widget.full": 409,
+	"command.conflict": 409,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */
