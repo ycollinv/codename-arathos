@@ -16,6 +16,14 @@ import {
 	type WidgetType,
 } from "@arathos/shared";
 import {
+	COMBAT_MAX_ENTRIES,
+	type CombatField,
+	type CombatState,
+	combatStateSchema,
+	sortByValue,
+	step,
+} from "@arathos/widget-combat-tracker";
+import {
 	PARTY_MAX_ENTRIES,
 	type PartyField,
 	type PartyState,
@@ -143,6 +151,7 @@ export class WidgetService {
 	 */
 	private controlView(row: Row, campaignId: string, userId: string): unknown {
 		if (row.type === "party") return this.partyView(row);
+		if (row.type === "combat-tracker") return combatState(row);
 		if (row.type !== "wiki") return {};
 		const state = wikiState(row);
 		const content =
@@ -168,6 +177,7 @@ export class WidgetService {
 	private displayWidgetView(row: Row): unknown {
 		if (row.type === "room-code") return { code: this.liveCode(row.campaignId) };
 		if (row.type === "party") return this.partyView(row);
+		if (row.type === "combat-tracker") return combatState(row);
 		if (row.type !== "wiki") return {};
 		const { current } = wikiState(row);
 		const content = current === null ? undefined : this.pages.sectionContent(current.sectionId);
@@ -320,6 +330,131 @@ export class WidgetService {
 		this.changed(campaignId);
 	}
 
+	// --- Combat tracker commands (E9.5) -------------------------------------------------------
+
+	/** Anyone at the table adds a row at the bottom. */
+	combatAdd(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		row: { name: string; value: string },
+	): string {
+		const id = crypto.randomUUID();
+		this.combat(campaignId, userId, widgetId, "added", (state) => {
+			if (state.entries.length >= COMBAT_MAX_ENTRIES) throw new AppError("widget.full");
+			return { ...state, entries: [...state.entries, { id, ...row }] };
+		});
+		return id;
+	}
+
+	/** Removing the highlighted row clears the highlight. */
+	combatRemove(campaignId: string, userId: string, widgetId: string, entryId: string): void {
+		this.combat(campaignId, userId, widgetId, "removed", (state) => ({
+			entries: without(state.entries, entryId),
+			current: state.current === entryId ? null : state.current,
+		}));
+	}
+
+	combatEdit(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		entryId: string,
+		field: CombatField,
+		text: string,
+	): void {
+		this.combat(campaignId, userId, widgetId, "edited", (state) => ({
+			...state,
+			entries: existing(state.entries, entryId).map((e) =>
+				e.id === entryId ? { ...e, [field]: text } : e,
+			),
+		}));
+	}
+
+	/** Moves a row one place up or down; at an end, nothing moves. */
+	combatMove(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		entryId: string,
+		direction: "up" | "down",
+	): void {
+		this.combat(campaignId, userId, widgetId, "moved", (state) => {
+			const entries = [...existing(state.entries, entryId)];
+			const from = entries.findIndex((e) => e.id === entryId);
+			const to = direction === "up" ? from - 1 : from + 1;
+			const moving = entries[from];
+			if (to < 0 || to >= entries.length || moving === undefined) return state;
+			entries.splice(from, 1);
+			entries.splice(to, 0, moving);
+			return { ...state, entries };
+		});
+	}
+
+	/** Quick sort: highest value first, non-numbers at the bottom in their order. */
+	combatSort(campaignId: string, userId: string, widgetId: string): void {
+		this.combat(campaignId, userId, widgetId, "sorted", (state) => ({
+			...state,
+			entries: sortByValue(state.entries),
+		}));
+	}
+
+	/** DMs highlight a row directly, or clear the highlight. */
+	combatHighlight(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		entryId: string | null,
+	): void {
+		this.combat(
+			campaignId,
+			userId,
+			widgetId,
+			"highlighted",
+			(state) => {
+				if (entryId !== null) existing(state.entries, entryId);
+				return { ...state, current: entryId };
+			},
+			true,
+		);
+	}
+
+	/** DMs move the highlight to the next or previous row, wrapping around. */
+	combatStep(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		direction: "next" | "previous",
+	): void {
+		this.combat(
+			campaignId,
+			userId,
+			widgetId,
+			"stepped",
+			(state) => ({
+				...state,
+				current: step(state.entries, state.current, direction),
+			}),
+			true,
+		);
+	}
+
+	/** Applies a change to a combat tracker the user may act on; highlights are the DMs'. */
+	private combat(
+		campaignId: string,
+		userId: string,
+		widgetId: string,
+		action: string,
+		change: (state: CombatState) => CombatState,
+		dmOnly = false,
+	): void {
+		const { row, dm } = this.target(campaignId, userId, widgetId, "combat-tracker");
+		if (dmOnly && !dm) throw new AppError("common.forbidden");
+		this.saveState(row.id, change(combatState(row)));
+		this.logger.info({ campaignId, widgetId }, `widget.combat_tracker.${action}`);
+		this.changed(campaignId);
+	}
+
 	/**
 	 * A page or its sections changed: widgets showing it refresh, so edits appear live,
 	 * deleted sections clear (E9.2) and party thumbnails follow their page (E9.4).
@@ -353,7 +488,7 @@ export class WidgetService {
 		return { row, dm };
 	}
 
-	private saveState(widgetId: string, state: WikiState | PartyState): void {
+	private saveState(widgetId: string, state: WikiState | PartyState | CombatState): void {
 		this.db
 			.update(widgetInstances)
 			.set({ state: JSON.stringify(state) })
@@ -719,4 +854,25 @@ function partyState(row: Row): PartyState {
 		// Fall through to the empty state.
 	}
 	return { entries: [] };
+}
+
+/** A combat tracker's state; anything unreadable counts as empty. */
+function combatState(row: Row): CombatState {
+	try {
+		const parsed = combatStateSchema.safeParse(JSON.parse(row.state));
+		if (parsed.success) return parsed.data;
+	} catch {
+		// Fall through to the empty state.
+	}
+	return { entries: [], current: null };
+}
+
+/** The entries, if one has this id; else a 404. */
+function existing<T extends { id: string }>(entries: T[], id: string): T[] {
+	if (!entries.some((entry) => entry.id === id)) throw new AppError("common.not_found");
+	return entries;
+}
+
+function without<T extends { id: string }>(entries: T[], id: string): T[] {
+	return existing(entries, id).filter((entry) => entry.id !== id);
 }

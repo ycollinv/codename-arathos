@@ -480,7 +480,6 @@
 		"on": "On",
 		"showOnPlayer": "Show on player dashboard",
 		"noPlayerControls": "Players have nothing to do with this widget, so it stays off their dashboard.",
-		"controlsSoon": "This widget's controls are coming soon.",
 		"remove": "Remove",
 		"removeNamed": "Remove {{name}}",
 		"removeTitle": "Remove {{name}}?",
@@ -551,5 +550,24 @@
 		"remove": "Remove {{name}}",
 		"find": "Find a page to add",
 		"add": "Add {{title}}"
+	},
+	"combat": {
+		"add": "Add row",
+		"sort": "Sort by value",
+		"previous": "Previous turn",
+		"next": "Next turn",
+		"none": "No combatants yet. Add a row for each.",
+		"empty": "No combat right now.",
+		"name": "Who",
+		"value": "Value",
+		"actions": "Actions",
+		"row": "Row {{n, number}}",
+		"nameOf": "Who: {{name}}",
+		"valueOf": "Value of {{name}}",
+		"current": "current turn",
+		"highlight": "Make it {{name}}'s turn",
+		"up": "Move {{name}} up",
+		"down": "Move {{name}} down",
+		"remove": "Remove {{name}}"
 	}
 }

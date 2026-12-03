@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { renderMarkdown } from "../lib/markdown.tsx";
 import { widgetName } from "../lib/widget-name.ts";
+import { parseCombat } from "./CombatControls.tsx";
 import { PartyEntry } from "./PartyEntry.tsx";
 
 const enc = encodeURIComponent;
@@ -84,6 +85,21 @@ export function DisplayWidget({
 			</ul>
 		);
 	}
-	// The combat tracker arrives in milestone 5.3.
+	if (widget.type === "combat-tracker") {
+		const view = parseCombat(widget.view);
+		if (view.entries.length === 0) return <p className="muted">{t("combat.empty")}</p>;
+		return (
+			<table className="combat-table">
+				<tbody>
+					{view.entries.map((entry) => (
+						<tr key={entry.id} aria-current={view.current === entry.id ? "true" : undefined}>
+							<td>{entry.name}</td>
+							<td>{entry.value}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		);
+	}
 	return <p className="muted">{widgetName(t, widget)}</p>;
 }
