@@ -43,7 +43,7 @@ class Client {
 	}
 
 	/** Uploads an image to a page (E5.9) and returns the name to embed it with. */
-	async upload(campaignId: string, pageId: string, name: string, bytes: Uint8Array) {
+	async upload(campaignId: string, pageId: string, name: string, bytes: Uint8Array<ArrayBuffer>) {
 		const form = new FormData();
 		form.append("file", new File([bytes], name, { type: "image/png" }));
 		const { name: stored } = await this.request<{ name: string }>(
@@ -291,7 +291,7 @@ export async function seed(base: string): Promise<void> {
  * A plain one-colour 48×48 PNG: a placeholder until real art exists (E11.7), drawn here so
  * the seed needs no image files.
  */
-export function placeholderPng([r, g, b]: [number, number, number]): Uint8Array {
+export function placeholderPng([r, g, b]: [number, number, number]): Uint8Array<ArrayBuffer> {
 	const size = 48;
 	const row = new Uint8Array(1 + size * 3);
 	for (let x = 0; x < size; x++) row.set([r, g, b], 1 + x * 3);
@@ -329,7 +329,7 @@ function crc32(bytes: Uint8Array): number {
 	return (crc ^ 0xffffffff) >>> 0;
 }
 
-function concat(parts: Uint8Array[]): Uint8Array {
+function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let at = 0;
 	for (const part of parts) {
