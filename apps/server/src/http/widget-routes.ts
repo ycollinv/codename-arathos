@@ -1,6 +1,8 @@
 import {
 	addWidgetRequestSchema,
+	createSceneRequestSchema,
 	dashboardKindSchema,
+	renameSceneRequestSchema,
 	saveDisplayLayoutRequestSchema,
 	saveLayoutRequestSchema,
 	updateWidgetRequestSchema,
@@ -47,6 +49,33 @@ export function widgetRoutes(deps: { widgets: WidgetService }): Hono<AppEnv> {
 	routes.put("/campaigns/:campaignId/display/layout", async (c) => {
 		const { layout } = await readJson(c, saveDisplayLayoutRequestSchema);
 		widgets.saveDisplayLayout(campaign(c), me(c), layout);
+		return c.body(null, 204);
+	});
+
+	// Scenes (E8.7): DMs only.
+	const scene = (c: Context<AppEnv>) => c.req.param("sceneId") ?? "";
+	routes.get("/campaigns/:campaignId/scenes", (c) =>
+		c.json({ scenes: widgets.scenes(campaign(c), me(c)) }),
+	);
+	routes.post("/campaigns/:campaignId/scenes", async (c) => {
+		const { name } = await readJson(c, createSceneRequestSchema);
+		return c.json(widgets.createScene(campaign(c), me(c), name), 201);
+	});
+	routes.patch("/campaigns/:campaignId/scenes/:sceneId", async (c) => {
+		const { name } = await readJson(c, renameSceneRequestSchema);
+		widgets.renameScene(campaign(c), me(c), scene(c), name);
+		return c.body(null, 204);
+	});
+	routes.put("/campaigns/:campaignId/scenes/:sceneId/setup", (c) => {
+		widgets.updateScene(campaign(c), me(c), scene(c));
+		return c.body(null, 204);
+	});
+	routes.delete("/campaigns/:campaignId/scenes/:sceneId", (c) => {
+		widgets.deleteScene(campaign(c), me(c), scene(c));
+		return c.body(null, 204);
+	});
+	routes.post("/campaigns/:campaignId/scenes/:sceneId/activate", (c) => {
+		widgets.activateScene(campaign(c), me(c), scene(c));
 		return c.body(null, 204);
 	});
 

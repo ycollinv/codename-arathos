@@ -54,6 +54,7 @@ export const ERROR_CODES = [
 	"session.not_member",
 	"widget.too_many",
 	"widget.no_player_controls",
+	"scene.too_many",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

@@ -106,6 +106,9 @@
 		"widget": {
 			"too_many": "This campaign already has as many widgets as it can hold. Remove one first.",
 			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard."
+		},
+		"scene": {
+			"too_many": "This campaign already has as many scenes as it can hold. Delete one first."
 		}
 	},
 	"nav": {
@@ -485,5 +488,29 @@
 		"displayHint": "What every connected display shows, scaled down. Select a widget, then drag it, resize it from its edges, or move it with the arrow keys (Shift for bigger steps). Widgets turned off stay here for when you turn them on.",
 		"bringForward": "Bring forward",
 		"sendBack": "Send back"
+	},
+	"scenes": {
+		"title": "Scenes",
+		"hint": "A scene saves which widgets are on, what's in them and the display view layout. Activating it puts the table back exactly that way; widgets it doesn't include are turned off.",
+		"none": "No scenes yet. Set up the table, then save it as a scene.",
+		"name": "Scene name",
+		"create": "Save current setup as a scene",
+		"summary_one": "{{count, number}} widget · saved {{date}}",
+		"summary_other": "{{count, number}} widgets · saved {{date}}",
+		"activate": "Activate",
+		"activateNamed": "Activate {{name}}",
+		"activateTitle": "Activate {{name}}?",
+		"activateBody": "Widgets, their contents and the display view switch to the scene for everyone at once. What the widgets hold now is replaced; widgets not in the scene are turned off.",
+		"update": "Replace",
+		"updateNamed": "Update {{name}}",
+		"updateTitle": "Replace {{name}} with the current setup?",
+		"updateBody": "The scene then holds the widgets that are on now, their contents and the display view layout.",
+		"renameNamed": "Rename {{name}}",
+		"newName": "New name for {{name}}",
+		"saveName": "Save name",
+		"delete": "Delete",
+		"deleteNamed": "Delete {{name}}",
+		"deleteTitle": "Delete {{name}}?",
+		"deleteBody": "Only the scene is deleted; the widgets stay as they are."
 	}
 }

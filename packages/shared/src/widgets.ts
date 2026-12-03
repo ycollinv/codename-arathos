@@ -147,3 +147,20 @@ export function placeInFreeSpace(layout: DisplayLayout, i: string): DisplayItem 
 	const offset = (layout.length % 10) / steps;
 	return { i, x: offset, y: offset, w, h };
 }
+
+/** Scenes (E8.7, ADR 0028): named table setups, DMs only. */
+export const SCENE_NAME_MAX = 80;
+export const MAX_SCENES_PER_CAMPAIGN = 50;
+export const sceneNameSchema = z.string().trim().min(1).max(SCENE_NAME_MAX);
+export const sceneSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	/** Widgets the scene turns on. */
+	widgets: z.number().int(),
+	updatedAt: z.number().int(),
+});
+export type Scene = z.infer<typeof sceneSchema>;
+export const sceneListSchema = z.object({ scenes: z.array(sceneSchema) });
+export const createSceneRequestSchema = z.object({ name: sceneNameSchema });
+export const renameSceneRequestSchema = z.object({ name: sceneNameSchema });
+export const createSceneResponseSchema = z.object({ id: z.string() });

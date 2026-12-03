@@ -249,3 +249,87 @@ describe("the display view (E8.6)", () => {
 		}
 	});
 });
+
+describe("scenes (E8.7)", () => {
+	type Listed = { scenes: { id: string; name: string; widgets: number }[] };
+	const list = async (who: Person = "dmA") =>
+		(await (await w.api(who).get(`/campaigns/${A()}/scenes`)).json()) as Listed;
+	const create = async (name: string) => {
+		const response = await w.api("dmA").send("POST", `/campaigns/${A()}/scenes`, { name });
+		return { status: response.status, id: ((await response.json()) as { id?: string }).id ?? "" };
+	};
+	const scene = (id: string, method: string, path = "", body?: unknown, who: Person = "dmA") =>
+		w.api(who).send(method, `/campaigns/${A()}/scenes/${id}${path}`, body);
+	const spot = (i: string, x: number) => ({ i, x, y: 0, w: 0.3, h: 0.3 });
+
+	test("are created, renamed, updated and deleted by DMs, live or not", async () => {
+		const party = await add("party");
+		await add("wiki");
+		const tavern = await create("  Tavern ");
+		expect(tavern.status).toBe(201);
+		atTable();
+		expect((await create("Ambush")).status).toBe(201);
+		expect((await list()).scenes.map(({ name, widgets }) => `${name}:${widgets}`)).toEqual([
+			"Ambush:2",
+			"Tavern:2",
+		]);
+		expect((await scene(tavern.id, "PATCH", "", { name: "Inn" })).status).toBe(204);
+		await patch(party.id, { enabled: false });
+		expect((await scene(tavern.id, "PUT", "/setup")).status).toBe(204);
+		expect((await list()).scenes.find((s) => s.id === tavern.id)).toMatchObject({
+			name: "Inn",
+			widgets: 1,
+		});
+		expect((await scene(tavern.id, "DELETE")).status).toBe(204);
+		expect((await list()).scenes.map((s) => s.name)).toEqual(["Ambush"]);
+		expect((await create(" ")).status).toBe(400);
+		expect(t.out.lines.some((line) => JSON.stringify(line).includes("Ambush"))).toBe(false);
+	});
+
+	test("are the DMs' alone; others get 404", async () => {
+		const { id } = await create("Tavern");
+		for (const who of ["playerA", "dmB", "outsider"] as const) {
+			expect((await w.api(who).get(`/campaigns/${A()}/scenes`)).status).toBe(404);
+			expect((await scene(id, "POST", "/activate", undefined, who)).status).toBe(404);
+			expect((await scene(id, "DELETE", "", undefined, who)).status).toBe(404);
+		}
+		expect((await scene("nope", "POST", "/activate")).status).toBe(404);
+	});
+
+	test("activating applies widgets, state and display layout at once; others turn off", async () => {
+		const party = await add("party");
+		const wiki = await add("wiki");
+		await w.api("dmA").send("PUT", `/campaigns/${A()}/display/layout`, {
+			layout: [spot(party.id, 0.7), spot(wiki.id, 0)],
+		});
+		await patch(wiki.id, { enabled: false });
+		const { id } = await create("Tavern");
+		// The table moves on: the wiki comes on, the party moves, a new widget arrives.
+		await patch(wiki.id, { enabled: true });
+		await w.api("dmA").send("PUT", `/campaigns/${A()}/display/layout`, {
+			layout: [spot(party.id, 0), spot(wiki.id, 0.4)],
+		});
+		const later = await add("combat-tracker");
+		events.length = 0;
+
+		expect((await scene(id, "POST", "/activate")).status).toBe(204);
+		const view = await dm();
+		expect(view.widgets.map((widget) => [widget.type, widget.enabled])).toEqual([
+			["party", true],
+			["wiki", false],
+			["combat-tracker", false],
+		]);
+		expect(t.widgets.displayView(A())).toEqual({
+			widgets: [{ id: party.id, type: "party", number: 1 }],
+			layout: [spot(party.id, 0.7)],
+		});
+		// Places of widgets the scene didn't place are kept.
+		expect(view.layouts.display.map((item) => item.i)).toEqual([wiki.id, later.id, party.id]);
+		expect(events.filter((event) => event.type === WIDGETS_CHANGED)).toHaveLength(1);
+	});
+
+	test("there is a limit per campaign", async () => {
+		for (let n = 0; n < 50; n++) await create(`Scene ${n}`);
+		expect((await create("One more")).status).toBe(409);
+	});
+});

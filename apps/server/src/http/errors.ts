@@ -50,6 +50,7 @@ export const ERROR_STATUS = {
 	"session.not_member": 403,
 	"widget.too_many": 409,
 	"widget.no_player_controls": 400,
+	"scene.too_many": 409,
 } as const satisfies Record<ErrorCode, ContentfulStatusCode>;
 
 /** Throw this from a route to answer with an error code; never with a sentence. */

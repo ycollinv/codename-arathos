@@ -408,3 +408,22 @@ export const dashboardLayouts = sqliteTable(
 	},
 	(table) => [primaryKey({ columns: [table.campaignId, table.kind] })],
 );
+
+/**
+ * Scenes (E8.7, ADR 0028): a named copy of the table setup. The snapshot is JSON: which
+ * widgets are on, their state, and the display view layout.
+ */
+export const scenes = sqliteTable(
+	"scenes",
+	{
+		id: text("id").primaryKey(),
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => campaigns.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		snapshot: text("snapshot").notNull(),
+		createdAt: integer("created_at").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [index("scenes_campaign_idx").on(table.campaignId)],
+);

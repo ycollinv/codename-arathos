@@ -19,6 +19,7 @@ import {
 } from "../lib/sessions.ts";
 import { Dashboards, PlayerDashboard } from "./Dashboards.tsx";
 import { NotFound } from "./NotFound.tsx";
+import { Scenes } from "./Scenes.tsx";
 
 /**
  * `/campaigns/:id/game` (E8.1): DMs always get the DM dashboard; players get theirs only
@@ -47,6 +48,7 @@ export function Game() {
 				<>
 					<DmDashboard campaignId={campaignId} session={view} />
 					<Dashboards campaignId={campaignId} />
+					<Scenes campaignId={campaignId} />
 				</>
 			) : !view.live ? (
 				<p role="status">{t("game.noSession")}</p>
