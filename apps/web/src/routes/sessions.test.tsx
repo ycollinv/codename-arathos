@@ -34,6 +34,7 @@ describe("joining (E7.3)", () => {
 			"POST /api/sessions/join": () => json({ campaignId: "c1" }),
 			"GET /api/campaigns/c1": () => json({ ...campaign, role: "player" }),
 			"GET /api/campaigns/c1/session": () => json({ role: "player", live: true, joined: true }),
+			"GET /api/campaigns/c1/dashboard": () => json({ role: "player", widgets: [], layout: [] }),
 		});
 		const { router } = renderApp("/join/abcdef");
 		expect(await screen.findByRole("heading", { name: "Your dashboard" })).toBeTruthy();

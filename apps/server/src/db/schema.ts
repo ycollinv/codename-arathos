@@ -367,3 +367,41 @@ export const sessionMembers = sqliteTable(
 	},
 	(table) => [primaryKey({ columns: [table.campaignId, table.userId] })],
 );
+
+/**
+ * Widget instances (E8.2–E8.4, ADR 0027). A campaign can hold several of each type; each
+ * keeps its own state, which outlives sessions. `number` tells instances of one type
+ * apart ("Party 2"): one past the highest of that type.
+ */
+export const widgetInstances = sqliteTable(
+	"widget_instances",
+	{
+		id: text("id").primaryKey(),
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => campaigns.id, { onDelete: "cascade" }),
+		type: text("type").notNull(),
+		number: integer("number").notNull(),
+		enabled: integer("enabled", { mode: "boolean" }).notNull(),
+		showOnPlayer: integer("show_on_player", { mode: "boolean" }).notNull(),
+		state: text("state").notNull(),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [
+		index("widget_instances_campaign_idx").on(table.campaignId),
+		uniqueIndex("widget_instances_number_idx").on(table.campaignId, table.type, table.number),
+	],
+);
+
+/** The DM and player dashboard grids of a campaign (E8.5): JSON arrays of layout items. */
+export const dashboardLayouts = sqliteTable(
+	"dashboard_layouts",
+	{
+		campaignId: text("campaign_id")
+			.notNull()
+			.references(() => campaigns.id, { onDelete: "cascade" }),
+		kind: text("kind", { enum: ["dm", "player"] }).notNull(),
+		layout: text("layout").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.campaignId, table.kind] })],
+);

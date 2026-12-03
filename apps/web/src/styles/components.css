@@ -173,3 +173,34 @@ input[type="datetime-local"] {
 .react-aria-Dialog .react-aria-Heading {
 	margin-top: 0;
 }
+
+/* Tabs */
+.react-aria-TabList {
+	display: flex;
+	gap: var(--space-1);
+	border-bottom: var(--border);
+	margin-bottom: var(--space-4);
+}
+.react-aria-Tab {
+	padding: var(--space-2) var(--space-3);
+	color: var(--color-text-muted);
+	border-bottom: 2px solid transparent;
+	margin-bottom: -1px;
+	cursor: pointer;
+	outline: none;
+}
+.react-aria-Tab[data-hovered] {
+	color: var(--color-text);
+}
+.react-aria-Tab[data-selected] {
+	color: var(--color-text);
+	border-bottom-color: var(--color-accent);
+}
+.react-aria-Tab[data-focus-visible] {
+	outline: 2px solid var(--color-focus);
+	outline-offset: -2px;
+}
+.react-aria-Checkbox[data-disabled] {
+	opacity: 0.55;
+	cursor: default;
+}

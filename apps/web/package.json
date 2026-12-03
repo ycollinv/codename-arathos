@@ -12,6 +12,10 @@
 	},
 	"dependencies": {
 		"@arathos/shared": "workspace:*",
+		"@arathos/widget-combat-tracker": "workspace:*",
+		"@arathos/widget-party": "workspace:*",
+		"@arathos/widget-room-code": "workspace:*",
+		"@arathos/widget-wiki": "workspace:*",
 		"@codemirror/autocomplete": "^6.20.4",
 		"@codemirror/lang-markdown": "^6.5.3",
 		"@codemirror/state": "^6.7.6",
@@ -24,6 +28,7 @@
 		"react": "^19.3.1",
 		"react-aria-components": "^1.23.0",
 		"react-dom": "^19.3.1",
+		"react-grid-layout": "^2.4.0",
 		"react-i18next": "^18.0.3",
 		"rehype-sanitize": "^6.0.0",
 		"remark-gfm": "^4.0.1",

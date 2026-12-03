@@ -42,3 +42,4 @@ records _why_ a choice was made and what it rules out.
 | [0024](0024-locks-and-drafts.md)                | Section locks and drafts over the live connection              | Accepted |
 | [0025](0025-wiki-details.md)                    | Wiki landing, page details, images, search and deletion        | Accepted |
 | [0026](0026-live-sessions.md)                   | Live sessions, room codes and displays                         | Accepted |
+| [0027](0027-widgets-and-dashboards.md)          | Widgets and dashboards                                         | Accepted |

@@ -1,0 +1,18 @@
+{
+	"name": "@arathos/widget-combat-tracker",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "bun test --coverage",
+		"build": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@arathos/shared": "workspace:*",
+		"zod": "^4.6.7"
+	}
+}

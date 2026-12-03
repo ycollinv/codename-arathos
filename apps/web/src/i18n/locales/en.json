@@ -102,6 +102,10 @@
 			"not_live": "No session is running for this campaign.",
 			"invalid_code": "That code doesn't match a running session. Check it and try again.",
 			"not_member": "You're not a member of this campaign. Ask its DM to add you."
+		},
+		"widget": {
+			"too_many": "This campaign already has as many widgets as it can hold. Remove one first.",
+			"no_player_controls": "This widget has nothing for players, so it can't go on their dashboard."
 		}
 	},
 	"nav": {
@@ -427,7 +431,6 @@
 		"notJoined": "A session is running.",
 		"join": "Join it with the room code",
 		"playerDashboard": "Your dashboard",
-		"widgetsSoon": "Widgets arrive in the next milestone.",
 		"session": "Session",
 		"notLive": "No session is running.",
 		"start": "Start session",
@@ -448,5 +451,33 @@
 		"connected": "connected",
 		"away": "away",
 		"remove": "Remove {{name}}"
+	},
+	"widgets": {
+		"title": "Widgets",
+		"add": "Add widget",
+		"none": "No widgets yet. Add the ones your table needs.",
+		"dashboards": "Dashboards",
+		"dmDashboard": "Your dashboard",
+		"playerDashboard": "Player dashboard",
+		"playerHint": "Players see these while they are at the session, arranged like this. Drag a panel by its name; resize it from its corner.",
+		"noPlayerWidgets": "No widget is on the player dashboard. Tick \"Show on player dashboard\" on a widget to add it.",
+		"offForPlayers": "Turned off: players don't see it until you turn it on.",
+		"nothingYet": "Nothing here yet. Your DM chooses what appears.",
+		"types": {
+			"room-code": "Room code",
+			"wiki": "Wiki",
+			"party": "Party",
+			"combat-tracker": "Combat tracker"
+		},
+		"numbered": "{{type}} {{number, number}}",
+		"off": "off",
+		"on": "On",
+		"showOnPlayer": "Show on player dashboard",
+		"noPlayerControls": "Players have nothing to do with this widget, so it stays off their dashboard.",
+		"controlsSoon": "This widget's controls are coming soon.",
+		"remove": "Remove",
+		"removeNamed": "Remove {{name}}",
+		"removeTitle": "Remove {{name}}?",
+		"removeBody": "The widget and everything saved in it are deleted. This can't be undone."
 	}
 }

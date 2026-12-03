@@ -13,4 +13,5 @@ export * from "./logs.ts";
 export * from "./pages.ts";
 export * from "./protocol.ts";
 export * from "./sessions.ts";
+export * from "./widgets.ts";
 export * from "./wikilinks.ts";

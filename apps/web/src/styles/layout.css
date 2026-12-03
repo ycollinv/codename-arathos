@@ -290,3 +290,38 @@ img {
 	color: var(--color-danger);
 	opacity: 1;
 }
+
+/* Dashboards (E8.5): grid panels on wide screens, one column on phones. */
+.dashboard {
+	margin-top: var(--space-2);
+}
+.dashboard-stack {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+.panel {
+	background: var(--color-surface-raised);
+	border: var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+	overflow: auto;
+}
+.panel-handle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin: 0 0 var(--space-2);
+	font-size: var(--text-md);
+}
+.react-grid-item .panel-handle {
+	cursor: grab;
+}
+.react-grid-item.react-grid-placeholder {
+	background: var(--color-accent);
+	border-radius: var(--radius-md);
+	opacity: 0.2;
+}
+.react-grid-item > .react-resizable-handle::after {
+	border-color: var(--color-text-muted);
+}

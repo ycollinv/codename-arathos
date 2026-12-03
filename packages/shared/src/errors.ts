@@ -52,6 +52,8 @@ export const ERROR_CODES = [
 	"session.not_live",
 	"session.invalid_code",
 	"session.not_member",
+	"widget.too_many",
+	"widget.no_player_controls",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);
