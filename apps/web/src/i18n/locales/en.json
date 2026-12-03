@@ -96,6 +96,12 @@
 		},
 		"image": {
 			"unsupported": "Upload a PNG, JPEG, WebP or GIF image."
+		},
+		"session": {
+			"already_live": "A session is already running for this campaign.",
+			"not_live": "No session is running for this campaign.",
+			"invalid_code": "That code doesn't match a running session. Check it and try again.",
+			"not_member": "You're not a member of this campaign. Ask its DM to add you."
 		}
 	},
 	"nav": {

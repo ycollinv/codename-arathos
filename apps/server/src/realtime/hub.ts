@@ -113,6 +113,7 @@ export class RealtimeHub implements Realtime {
 	/** Events published during a command, sent once its transaction commits. */
 	private pending: PendingEvent[] | undefined;
 	private readonly disconnectListeners: ((connectionId: string) => void)[] = [];
+	private readonly presenceListeners: ((userId: string) => void)[] = [];
 
 	constructor(deps: RealtimeHubDeps) {
 		this.db = deps.db;
@@ -145,6 +146,20 @@ export class RealtimeHub implements Realtime {
 		this.log(connection, undefined, () =>
 			this.logger.info({ connectionId: connection.id }, "ws.connected"),
 		);
+		for (const listener of this.presenceListeners) listener(connection.viewer.userId);
+	}
+
+	/** Called with a user's id whenever one of their connections opens or ends. */
+	onPresenceChange(listener: (userId: string) => void): void {
+		this.presenceListeners.push(listener);
+	}
+
+	/** Whether the user has any open connection (E7.4: connected or away). */
+	isUserConnected(userId: string): boolean {
+		for (const connection of this.connections.keys()) {
+			if (connection.viewer.userId === userId) return true;
+		}
+		return false;
 	}
 
 	/** Called with the id of every connection that ends, however it ends. */
@@ -154,6 +169,7 @@ export class RealtimeHub implements Realtime {
 
 	private dropped(connection: Connection): void {
 		for (const listener of this.disconnectListeners) listener(connection.id);
+		for (const listener of this.presenceListeners) listener(connection.viewer.userId);
 	}
 
 	disconnect(connection: Connection, code: number): void {

@@ -14,6 +14,7 @@ import { createLogger, errorFields, type Logger } from "./logging/logger.ts";
 import { purgeOldLogs, sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { SessionService } from "./sessions/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
@@ -62,12 +63,21 @@ export async function startServer(
 		}
 	}
 	const limiters = createRateLimiters();
-	const campaigns = new CampaignService({ db, logger, realtime });
+	// Sessions need campaigns, and campaigns ask sessions whether they are live.
+	let sessions: SessionService | undefined;
+	const campaigns = new CampaignService({
+		db,
+		logger,
+		realtime,
+		isLive: (id) => sessions?.isLive(id) ?? false,
+	});
 	const members = new MemberService({ db, logger, campaigns, realtime });
 	registerCoreTopics(realtime, { campaigns, members });
 	const pages = new PageService({ db, logger, campaigns, realtime });
 	const locks = new SectionLocks({ db, logger, pages });
 	registerWikiCommands(realtime, locks);
+	const liveSessions = new SessionService({ db, logger, campaigns, realtime });
+	sessions = liveSessions;
 
 	const purge = () => {
 		const removed = purgeOldLogs(db, Date.now(), LOG_RETENTION_DAYS);
@@ -94,10 +104,11 @@ export async function startServer(
 		pages,
 		locks,
 		images: new WikiImages({ db, logger, pages, dataDir: config.dataDir }),
+		sessions: liveSessions,
 		dataDir: config.dataDir,
 		migrationsFolder,
 		// Live sessions arrive in milestone 4.1; until then none can be running.
-		isAnySessionLive: () => false,
+		isAnySessionLive: () => sessions?.isAnyLive() ?? false,
 	});
 	const server = Bun.serve({
 		hostname: config.host,

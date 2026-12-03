@@ -55,6 +55,11 @@ export function createRateLimiters(now: () => number = Date.now) {
 		signInAccount: new RateLimiter(5, SIGN_IN_WINDOW_MS, now),
 		/** Failed sign-ins and sign-up attempts per IP address. */
 		ip: new RateLimiter(20, SIGN_IN_WINDOW_MS, now),
+		/** Wrong room codes when joining, per account and per IP (E7.3, ADR 0026). */
+		joinAccount: new RateLimiter(10, SIGN_IN_WINDOW_MS, now),
+		joinIp: new RateLimiter(20, SIGN_IN_WINDOW_MS, now),
+		/** Wrong room codes typed on a display, per IP (E7.2). */
+		displayIp: new RateLimiter(20, SIGN_IN_WINDOW_MS, now),
 	};
 }
 export type RateLimiters = ReturnType<typeof createRateLimiters>;

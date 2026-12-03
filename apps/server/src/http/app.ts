@@ -20,6 +20,7 @@ import { currentLogContext, runWithLogContext } from "../logging/context.ts";
 import { errorFields, type Logger } from "../logging/logger.ts";
 import type { RealtimeHub } from "../realtime/hub.ts";
 import { websocketRoutes } from "../realtime/ws.ts";
+import type { SessionService } from "../sessions/service.ts";
 import type { WikiImages } from "../wiki/images.ts";
 import type { SectionLocks } from "../wiki/locks.ts";
 import type { PageService } from "../wiki/pages.ts";
@@ -30,6 +31,7 @@ import { AppError, ERROR_STATUS } from "./errors.ts";
 import { pageRoutes } from "./page-routes.ts";
 import { originCheck } from "./security.ts";
 import { type AppEnv, requireUser, sessionMiddleware } from "./session.ts";
+import { sessionRoutes } from "./session-routes.ts";
 import { serveWebApp } from "./static.ts";
 
 export interface AppDeps {
@@ -46,6 +48,7 @@ export interface AppDeps {
 	pages: PageService;
 	locks: SectionLocks;
 	images: WikiImages;
+	sessions: SessionService;
 	/** Live updates over the tab's WebSocket (ADR 0019). */
 	realtime: RealtimeHub;
 	dataDir: string;
@@ -138,6 +141,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 	api.route("/", adminRoutes(deps));
 	api.route("/", campaignRoutes(deps));
 	api.route("/", pageRoutes(deps));
+	api.route("/", sessionRoutes(deps));
 	api.route("/", websocketRoutes(deps.realtime));
 
 	api.notFound((c) => sendError(c, "common.not_found"));

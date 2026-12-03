@@ -17,6 +17,7 @@ import { createLogger } from "./logging/logger.ts";
 import { sqliteLogStream } from "./logging/sqlite-stream.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
 import { registerCoreTopics } from "./realtime/topics.ts";
+import { SessionService } from "./sessions/service.ts";
 import { registerWikiCommands } from "./wiki/commands.ts";
 import { WikiImages } from "./wiki/images.ts";
 import { SectionLocks } from "./wiki/locks.ts";
@@ -65,6 +66,7 @@ export interface TestApp {
 	pages: PageService;
 	locks: SectionLocks;
 	images: WikiImages;
+	sessions: SessionService;
 	/** Fires the lock-release timers a test scheduled (they never fire on their own). */
 	timers: { pending: Map<number, () => void>; runAll(): void };
 	/** The data folder (database and assets). */
@@ -93,7 +95,15 @@ export function createTestApp(
 	const auth = new AuthService({ db, logger, now, realtime });
 	const limiters = createRateLimiters(now);
 	const users = new UserAdmin({ db, logger, now, realtime });
-	const campaigns = new CampaignService({ db, logger, now, realtime });
+	// Sessions need campaigns, and campaigns ask sessions whether they are live.
+	let sessions: SessionService | undefined;
+	const campaigns = new CampaignService({
+		db,
+		logger,
+		now,
+		realtime,
+		isLive: (id) => sessions?.isLive(id) ?? false,
+	});
 	const members = new MemberService({ db, logger, campaigns, now, realtime });
 	const pages = new PageService({ db, logger, campaigns, now, realtime });
 	registerCoreTopics(realtime, { campaigns, members });
@@ -122,6 +132,16 @@ export function createTestApp(
 	});
 	registerWikiCommands(realtime, locks);
 	const images = new WikiImages({ db, logger, pages, dataDir: dir.path, now });
+	let codes = 0;
+	sessions = new SessionService({
+		db,
+		logger,
+		campaigns,
+		realtime,
+		now,
+		// Predictable codes: AAAAAA, then BAAAAA, CAAAAA…
+		randomInt: (max) => (codes++ % 6 === 0 ? Math.floor(codes / 6) % max : 0),
+	});
 	const live = { running: false };
 	const app = createApp({
 		db,
@@ -132,9 +152,10 @@ export function createTestApp(
 		pages,
 		locks,
 		images,
+		sessions,
 		dataDir: dir.path,
 		migrationsFolder: MIGRATIONS_FOLDER,
-		isAnySessionLive: () => live.running,
+		isAnySessionLive: () => live.running || (sessions?.isAnyLive() ?? false),
 		logger,
 		version: "1.2.3",
 		auth,
@@ -154,6 +175,7 @@ export function createTestApp(
 		pages,
 		locks,
 		images,
+		sessions,
 		timers,
 		dataDir: dir.path,
 		live,
