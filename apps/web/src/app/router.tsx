@@ -10,6 +10,7 @@ import {
 	type RouterHistory,
 	redirect,
 	useRouter,
+	useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { Button, type Key, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -29,7 +30,10 @@ import { AdminPages } from "../routes/admin/AdminPages.tsx";
 import { AdminUsers } from "../routes/admin/AdminUsers.tsx";
 import { Campaign } from "../routes/Campaign.tsx";
 import { CampaignSettings } from "../routes/CampaignSettings.tsx";
+import { Display } from "../routes/Display.tsx";
+import { Game } from "../routes/Game.tsx";
 import { Home } from "../routes/Home.tsx";
+import { Join } from "../routes/Join.tsx";
 import { NewPage } from "../routes/NewPage.tsx";
 import { NotFound } from "../routes/NotFound.tsx";
 import { Page } from "../routes/Page.tsx";
@@ -118,7 +122,7 @@ function Navigation() {
 	return (
 		<nav aria-label={t("nav.label")}>
 			<Link to="/">{t("nav.home")}</Link> <Link to="/wiki">{t("nav.wiki")}</Link>{" "}
-			<Link to="/account">{t("nav.account")}</Link>{" "}
+			<Link to="/join">{t("nav.join")}</Link> <Link to="/account">{t("nav.account")}</Link>{" "}
 			{user.isAdmin && <Link to="/admin/users">{t("nav.admin")}</Link>}{" "}
 			<MenuTrigger>
 				<Button>{t("nav.accountMenu", { username: user.username })}</Button>
@@ -152,6 +156,9 @@ function ConnectionBanner() {
 
 function RootLayout() {
 	const { t } = useTranslation();
+	const pathname = useRouterState({ select: (state) => state.location.pathname });
+	// A display is a screen at the table: no header, no account (E7.2).
+	if (pathname === "/display" || pathname.startsWith("/display/")) return <Outlet />;
 	return (
 		<>
 			<a href="#main" className="skip-link">
@@ -209,6 +216,32 @@ const pageRoute = createRoute({
 	getParentRoute: () => signedInRoute,
 	path: "/campaigns/$campaignId/pages/$pageId",
 	component: Page,
+});
+const gameRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/campaigns/$campaignId/game",
+	component: Game,
+});
+const joinRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/join",
+	component: Join,
+});
+const joinCodeRoute = createRoute({
+	getParentRoute: () => signedInRoute,
+	path: "/join/$code",
+	component: Join,
+});
+// Displays need no account (E7.2).
+const displayRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/display",
+	component: Display,
+});
+const displayCodeRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/display/$code",
+	component: Display,
 });
 const wikiRoute = createRoute({
 	getParentRoute: () => signedInRoute,
@@ -319,6 +352,9 @@ const routeTree = rootRoute.addChildren([
 		newPageRoute,
 		wikiRoute,
 		searchRoute,
+		gameRoute,
+		joinRoute,
+		joinCodeRoute,
 		adminRoute.addChildren([
 			adminIndexRoute,
 			adminUsersRoute,
@@ -331,6 +367,8 @@ const routeTree = rootRoute.addChildren([
 	signInRoute,
 	inviteRoute,
 	resetPasswordRoute,
+	displayRoute,
+	displayCodeRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
