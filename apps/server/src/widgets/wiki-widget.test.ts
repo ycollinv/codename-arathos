@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type DashboardView, PROTOCOL_VERSION, type ServerMessage } from "@arathos/shared";
-import { WIKI_WIDGET_PIN, WIKI_WIDGET_SEND } from "@arathos/widget-wiki";
+import { WIKI_WIDGET_CLEAR, WIKI_WIDGET_PIN, WIKI_WIDGET_SEND } from "@arathos/widget-wiki";
 import { createTestApp, serveTestApp, type TestApp } from "../test-utils.ts";
 import { createWorld, type World } from "../wiki/test-world.ts";
 
@@ -232,6 +232,10 @@ describe("commands over the live connection (E13.5)", () => {
 			expect(
 				await command(WIKI_WIDGET_PIN, { campaignId: A(), widgetId: "nope", pinned: true }),
 			).toMatchObject({ ok: false, code: "common.not_found" });
+			expect(await command(WIKI_WIDGET_CLEAR, { campaignId: A(), widgetId: widget })).toMatchObject(
+				{ ok: true },
+			);
+			expect(display(widget)).toEqual({ section: null });
 			socket.close();
 		} finally {
 			await server.stop();
