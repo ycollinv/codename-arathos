@@ -30,9 +30,10 @@ export function sniffImage(bytes: Uint8Array): { mime: string; ext: string } | u
 
 /** A safe file name for `![[name]]`: letters, digits, dots, hyphens and underscores. */
 export function imageName(original: string, ext: string): string {
-	const base = original
+	const base = (original.split(/[\\/]/).pop() ?? "")
 		.replace(/\.[^.]*$/, "")
 		.normalize("NFKD")
+		.replace(/\p{M}/gu, "")
 		.replace(/[^\w.-]+/g, "-")
 		.split("-")
 		.filter((part) => part !== "")
