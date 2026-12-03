@@ -325,3 +325,47 @@ img {
 .react-grid-item > .react-resizable-handle::after {
 	border-color: var(--color-text-muted);
 }
+
+/* Display view (E8.6): a 16:9 canvas; places are percentages, so every size matches. */
+.display-canvas {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+}
+.display-view .display-canvas {
+	width: min(100vw, calc(100vh * 16 / 9));
+	margin: auto;
+	position: absolute;
+	inset: 0;
+}
+.display-preview {
+	width: 100%;
+	background: var(--color-bg);
+	border: var(--border);
+	border-radius: var(--radius-md);
+}
+.display-item {
+	position: absolute;
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-2);
+	padding: var(--space-2);
+	margin: 0;
+	font: inherit;
+	color: var(--color-text);
+	text-align: left;
+	background: var(--color-surface-raised);
+	border: var(--border);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+}
+button.display-item {
+	cursor: move;
+}
+.display-item[aria-pressed="true"] {
+	border-color: var(--color-accent);
+}
+.display-item:focus-visible {
+	outline: 2px solid var(--color-focus);
+	outline-offset: 2px;
+}

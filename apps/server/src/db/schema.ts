@@ -393,14 +393,17 @@ export const widgetInstances = sqliteTable(
 	],
 );
 
-/** The DM and player dashboard grids of a campaign (E8.5): JSON arrays of layout items. */
+/**
+ * A campaign's layouts, as JSON arrays: the DM and player dashboard grids (E8.5) and the
+ * display view (E8.6, fractions of the canvas, drawn in order).
+ */
 export const dashboardLayouts = sqliteTable(
 	"dashboard_layouts",
 	{
 		campaignId: text("campaign_id")
 			.notNull()
 			.references(() => campaigns.id, { onDelete: "cascade" }),
-		kind: text("kind", { enum: ["dm", "player"] }).notNull(),
+		kind: text("kind", { enum: ["dm", "player", "display"] }).notNull(),
 		layout: text("layout").notNull(),
 	},
 	(table) => [primaryKey({ columns: [table.campaignId, table.kind] })],

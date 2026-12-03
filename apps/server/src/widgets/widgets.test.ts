@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
 	type DashboardView,
+	DISPLAY_VIEW,
+	type DisplayView,
 	type DmDashboard,
 	MAX_WIDGETS_PER_CAMPAIGN,
 	WIDGETS_CHANGED,
 } from "@arathos/shared";
-import { createTestApp, type TestApp } from "../test-utils.ts";
+import { createTestApp, serveTestApp, type TestApp } from "../test-utils.ts";
 import { createWorld, type World } from "../wiki/test-world.ts";
 
 type Person = Parameters<World["api"]>[0];
@@ -82,7 +84,9 @@ describe("adding and removing widgets (E8.2)", () => {
 		expect(response.status).toBe(204);
 		const view = await dm();
 		expect(view.widgets.map((widget) => widget.id)).toEqual([other.id]);
-		expect(view.layouts).toEqual({ dm: [place(other.id, 4)], player: [] });
+		expect(view.layouts.dm).toEqual([place(other.id, 4)]);
+		expect(view.layouts.player).toEqual([]);
+		expect(view.layouts.display.map((item) => item.i)).toEqual([other.id]);
 		// A new one gets the next number (the highest is still 2).
 		await add("party");
 		expect((await dm()).widgets.map((widget) => widget.number)).toEqual([2, 3]);
@@ -157,7 +161,9 @@ describe("arranging dashboards (E8.5)", () => {
 		const { id } = await add("party");
 		expect((await saveLayout("dm", [place(id), place(id, 4), place("nope")])).status).toBe(204);
 		expect((await saveLayout("player", [{ ...place(id), w: 8 }])).status).toBe(204);
-		expect((await dm()).layouts).toEqual({ dm: [place(id)], player: [{ ...place(id), w: 8 }] });
+		const { layouts } = await dm();
+		expect(layouts.dm).toEqual([place(id)]);
+		expect(layouts.player).toEqual([{ ...place(id), w: 8 }]);
 		// Saving again replaces the grid.
 		await saveLayout("dm", [{ ...place(id), x: 6 }]);
 		expect((await dm()).layouts.dm).toEqual([{ ...place(id), x: 6 }]);
@@ -180,5 +186,66 @@ describe("logs (E13)", () => {
 		expect(names).toContain("widget.updated");
 		expect(names).toContain("dashboard.layout_saved");
 		expect(t.out.lines.some((line) => "state" in line || "layout" in line)).toBe(false);
+	});
+});
+
+describe("the display view (E8.6)", () => {
+	const spot = (i: string, x: number, y: number, size = 0.3) => ({ i, x, y, w: size, h: size });
+	const saveDisplay = (layout: unknown, who: Person = "dmA") =>
+		w.api(who).send("PUT", `/campaigns/${A()}/display/layout`, { layout });
+
+	test("new widgets are placed in free space", async () => {
+		const a = await add("party");
+		const b = await add("wiki");
+		expect((await dm()).layouts.display).toEqual([spot(a.id, 0, 0), spot(b.id, 0.3, 0)]);
+	});
+
+	test("DMs save places as fractions and in drawing order; displays get only widgets that are on", async () => {
+		const a = await add("party");
+		const b = await add("wiki");
+		const layout = [spot(b.id, 0.5, 0.5, 0.5), spot(a.id, 0.1, 0.2, 0.25), spot("gone", 0, 0)];
+		expect((await saveDisplay(layout)).status).toBe(204);
+		expect((await dm()).layouts.display).toEqual(layout.slice(0, 2));
+		await patch(b.id, { enabled: false });
+		expect(t.widgets.displayView(A())).toEqual({
+			widgets: [{ id: a.id, type: "party", number: 1 }],
+			layout: [spot(a.id, 0.1, 0.2, 0.25)],
+		});
+		// Off keeps its place for when it comes back (E8.3).
+		await patch(b.id, { enabled: true });
+		expect(t.widgets.displayView(A()).layout).toEqual(layout.slice(0, 2));
+	});
+
+	test("only DMs save it, and only inside the canvas", async () => {
+		const { id } = await add("party");
+		expect((await saveDisplay([spot(id, 0.8, 0)])).status).toBe(400);
+		expect((await saveDisplay([spot(id, 0, 0)], "playerA")).status).toBe(404);
+	});
+
+	test("connected displays receive their view at once and after every change", async () => {
+		const server = serveTestApp(t);
+		try {
+			const { id } = await add("party");
+			const { code } = t.sessions.start(A(), w.id("dmA"));
+			const url = new URL(`/api/display/ws?code=${code}&display=screen-0001`, server.url);
+			url.protocol = "ws:";
+			const socket = new WebSocket(url.toString(), {
+				headers: { origin: server.url.origin },
+			} as unknown as string[]);
+			const views: DisplayView[] = [];
+			socket.addEventListener("message", (e) => {
+				const message = JSON.parse(String(e.data)) as { type: string } & DisplayView;
+				if (message.type === DISPLAY_VIEW) views.push(message);
+			});
+			await new Promise((resolve) => socket.addEventListener("open", resolve));
+			await Bun.sleep(30);
+			expect(views.at(-1)?.widgets.map((widget) => widget.id)).toEqual([id]);
+			await patch(id, { enabled: false });
+			await Bun.sleep(30);
+			expect(views.at(-1)?.widgets).toEqual([]);
+			socket.close();
+		} finally {
+			await server.stop();
+		}
 	});
 });

@@ -2,6 +2,7 @@ import {
 	CLOSE_CODE_CHANGED,
 	CLOSE_DISPLAY_REMOVED,
 	CLOSE_SESSION_ENDED,
+	DISPLAY_VIEW,
 	ROOM_CODE_ALPHABET,
 	ROOM_CODE_LENGTH,
 	roomCodeSchema,
@@ -60,6 +61,8 @@ export class SessionService {
 	private readonly realtime: SessionRealtime;
 	private readonly now: () => number;
 	private readonly randomInt: (max: number) => number;
+	/** What displays show; widgets supply it (ADR 0027). */
+	private displayContent: (campaignId: string) => object = () => ({ widgets: [], layout: [] });
 
 	constructor(deps: SessionServiceDeps) {
 		this.db = deps.db;
@@ -223,6 +226,21 @@ export class SessionService {
 		this.changed(campaignId);
 	}
 
+	/** Sets what displays show (E8.6); the widget service supplies it. */
+	setDisplayContent(content: (campaignId: string) => object): void {
+		this.displayContent = content;
+	}
+
+	/** Sends every connected display of the campaign its view again (E8.6). */
+	refreshDisplays(campaignId: string): void {
+		let message: object | undefined;
+		for (const display of this.displays.values()) {
+			if (display.campaignId !== campaignId) continue;
+			message ??= { type: DISPLAY_VIEW, ...this.displayContent(campaignId) };
+			for (const socket of display.sockets) socket.send(message);
+		}
+	}
+
 	/** Whether a code belongs to a live session; displays check before connecting. */
 	isValidCode(code: string): boolean {
 		return this.byCode(code) !== undefined;
@@ -254,6 +272,7 @@ export class SessionService {
 		}
 		display.sockets.add(socket);
 		socket.send({ type: "display.ready" });
+		socket.send({ type: DISPLAY_VIEW, ...this.displayContent(session.campaignId) });
 		this.logger.info({ campaignId: session.campaignId, displayId }, "session.display_connected");
 		this.changed(session.campaignId);
 	}

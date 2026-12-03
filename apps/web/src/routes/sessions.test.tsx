@@ -72,6 +72,36 @@ describe("displays (E7.2)", () => {
 		expect(await screen.findByText("Connected")).toBeTruthy();
 	});
 
+	test("shows the widgets that are on where the DM placed them, following changes (E8.6)", async () => {
+		fakeApi({ "GET /api/display/check/ABCDEF": () => noContent() });
+		renderApp("/display/ABCDEF");
+		await waitFor(() => expect(FakeSocket.instances.length).toBe(1));
+		const view = (widgets: object[], layout: object[]) =>
+			act(() => FakeSocket.last.receive({ type: "display.view", widgets, layout } as never));
+		view(
+			[
+				{ id: "w1", type: "party", number: 1 },
+				{ id: "w2", type: "wiki", number: 2 },
+			],
+			[
+				{ i: "w2", x: 0.5, y: 0.25, w: 0.5, h: 0.5 },
+				{ i: "w1", x: 0, y: 0, w: 0.3, h: 0.3 },
+			],
+		);
+		const canvas = await screen.findByRole("region", { name: "Widgets" });
+		const wiki = within(canvas).getByRole("region", { name: "Wiki 2" });
+		expect(wiki.style.left).toBe("50%");
+		expect(wiki.style.width).toBe("50%");
+		expect(within(canvas).getByRole("region", { name: "Party" }).style.zIndex).toBe("2");
+		view([{ id: "w1", type: "party", number: 1 }], [{ i: "w1", x: 0, y: 0, w: 0.3, h: 0.3 }]);
+		await waitFor(() =>
+			expect(within(canvas).queryByRole("region", { name: "Wiki 2" })).toBeNull(),
+		);
+		// Anything malformed is ignored.
+		act(() => FakeSocket.last.receive("not json" as never));
+		expect(within(canvas).getByRole("region", { name: "Party" })).toBeTruthy();
+	});
+
 	test("an invalid code says so and keeps the prompt", async () => {
 		fakeApi({ "GET /api/display/check/ZZZZZZ": () => apiError("session.invalid_code", 404) });
 		renderApp("/display");

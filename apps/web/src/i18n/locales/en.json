@@ -421,6 +421,7 @@
 		"changed": "The room code changed. Enter the new code.",
 		"invalid": "That code doesn't match a running session.",
 		"view": "Display view",
+		"canvas": "Widgets",
 		"connecting": "Connecting…",
 		"connected": "Connected",
 		"reconnecting": "Connection lost. Reconnecting…"
@@ -478,6 +479,11 @@
 		"remove": "Remove",
 		"removeNamed": "Remove {{name}}",
 		"removeTitle": "Remove {{name}}?",
-		"removeBody": "The widget and everything saved in it are deleted. This can't be undone."
+		"removeBody": "The widget and everything saved in it are deleted. This can't be undone.",
+		"displayView": "Display view",
+		"displayPreview": "Display view preview",
+		"displayHint": "What every connected display shows, scaled down. Select a widget, then drag it, resize it from its edges, or move it with the arrow keys (Shift for bigger steps). Widgets turned off stay here for when you turn them on.",
+		"bringForward": "Bring forward",
+		"sendBack": "Send back"
 	}
 }

@@ -151,7 +151,9 @@ export function createTestApp(
 		realtime,
 		now,
 		isAtTable: (id, userId) => sessions?.isAtTable(id, userId) ?? false,
+		onDisplayChange: (id) => sessions?.refreshDisplays(id),
 	});
+	sessions.setDisplayContent((id) => widgets.displayView(id));
 	const live = { running: false };
 	const app = createApp({
 		db,

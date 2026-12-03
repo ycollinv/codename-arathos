@@ -2,6 +2,9 @@ import {
 	CLOSE_CODE_CHANGED,
 	CLOSE_DISPLAY_REMOVED,
 	CLOSE_SESSION_ENDED,
+	DISPLAY_VIEW,
+	type DisplayView as DisplayContent,
+	displayViewSchema,
 	HEARTBEAT_INTERVAL_MS,
 } from "@arathos/shared";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -9,11 +12,13 @@ import { useEffect, useState } from "react";
 import { Button, Form } from "react-aria-components";
 import { useTranslation } from "react-i18next";
 import { useLogger } from "../app/logger-context.tsx";
+import { DisplayCanvas, placeStyle } from "../components/DisplayCanvas.tsx";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";
 import { TextInput } from "../components/TextInput.tsx";
 import { ApiError } from "../lib/api.ts";
 import { checkDisplayCode } from "../lib/sessions.ts";
 import { formValues } from "../lib/validation.ts";
+import { widgetName } from "../lib/widget-name.ts";
 
 const DISPLAY_ID_KEY = "arathos.displayId";
 
@@ -102,6 +107,7 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 	const { t } = useTranslation();
 	const logger = useLogger();
 	const [state, setState] = useState<"connecting" | "connected" | "reconnecting">("connecting");
+	const [content, setContent] = useState<DisplayContent>({ widgets: [], layout: [] });
 
 	useEffect(() => {
 		const id = displayId();
@@ -128,10 +134,14 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 			const ws = new displaySocket.WebSocket(displaySocket.url(code, id));
 			socket = ws;
 			ws.addEventListener("message", (event) => {
-				if (String(event.data).includes("display.ready")) {
+				const message = parseMessage(event.data);
+				if (message?.type === "display.ready") {
 					attempt = 0;
 					setState("connected");
 					logger.log("info", "display.connected");
+				} else if (message?.type === DISPLAY_VIEW) {
+					const view = displayViewSchema.safeParse(message);
+					if (view.success) setContent(view.data);
 				}
 			});
 			ws.addEventListener("close", (event) => {
@@ -166,9 +176,25 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 		};
 	}, [code, onEnd, logger]);
 
+	const byId = new Map(content.widgets.map((widget) => [widget.id, widget]));
 	return (
 		<main className="display-view" aria-label={t("display.view")}>
-			{/* The display view's layout and widgets arrive with milestones 4.3 and 5. */}
+			<DisplayCanvas layout={content.layout} label={t("display.canvas")}>
+				{(item, layer) => {
+					const widget = byId.get(item.i);
+					// Each widget's display view arrives in phase 5; until then, its name.
+					return widget === undefined ? null : (
+						<section
+							key={item.i}
+							className="display-item"
+							style={placeStyle(item, layer)}
+							aria-label={widgetName(t, widget)}
+						>
+							<p className="muted">{widgetName(t, widget)}</p>
+						</section>
+					);
+				}}
+			</DisplayCanvas>
 			<p
 				className={state === "connected" ? "display-indicator" : "display-indicator away"}
 				role="status"
@@ -177,4 +203,13 @@ function DisplayView({ code, onEnd }: { code: string; onEnd: (ending: DisplayEnd
 			</p>
 		</main>
 	);
+}
+
+function parseMessage(data: unknown): { type?: unknown } | undefined {
+	try {
+		const parsed: unknown = JSON.parse(String(data));
+		return typeof parsed === "object" && parsed !== null ? parsed : undefined;
+	} catch {
+		return undefined;
+	}
 }

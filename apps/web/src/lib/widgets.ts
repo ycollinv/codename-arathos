@@ -3,6 +3,7 @@ import {
 	type CorrelationId,
 	type DashboardKind,
 	type DashboardLayout,
+	type DisplayLayout,
 	dashboardViewSchema,
 	type WidgetType,
 } from "@arathos/shared";
@@ -58,6 +59,19 @@ export const saveLayout = (
 	correlationId?: CorrelationId,
 ) =>
 	apiRequest(`${base(campaignId)}/dashboard/layouts/${kind}`, noContent, {
+		init: jsonInit("PUT", { layout }),
+		...withId(correlationId),
+	});
+
+/** Layouts are saved this long after the last drag, resize or move. */
+export const SAVE_DELAY_MS = 400;
+
+export const saveDisplayLayout = (
+	campaignId: string,
+	layout: DisplayLayout,
+	correlationId?: CorrelationId,
+) =>
+	apiRequest(`${base(campaignId)}/display/layout`, noContent, {
 		init: jsonInit("PUT", { layout }),
 		...withId(correlationId),
 	});

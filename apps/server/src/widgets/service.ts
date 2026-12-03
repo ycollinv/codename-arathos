@@ -2,9 +2,13 @@ import {
 	type DashboardKind,
 	type DashboardLayout,
 	type DashboardView,
+	type DisplayLayout,
+	type DisplayView,
 	type DmWidget,
 	dashboardLayoutSchema,
+	displayLayoutSchema,
 	MAX_WIDGETS_PER_CAMPAIGN,
+	placeInFreeSpace,
 	topic,
 	WIDGETS_CHANGED,
 	type WidgetType,
@@ -28,10 +32,15 @@ export interface WidgetServiceDeps {
 	realtime: WidgetRealtime;
 	/** Whether this member is at the campaign's live session (joined, session running). */
 	isAtTable: (campaignId: string, userId: string) => boolean;
+	/** Sends displays their view again (E8.6); every change may affect it. */
+	onDisplayChange?: (campaignId: string) => void;
 	now?: () => number;
 }
 
 type Row = typeof widgetInstances.$inferSelect;
+type LayoutKind = DashboardKind | "display";
+/** The database, or a transaction on it. */
+type Tx = Pick<Db, "select" | "insert">;
 
 /**
  * Widget instances and dashboards (E8.2–E8.5, ADR 0027). DMs see and change everything;
@@ -44,6 +53,7 @@ export class WidgetService {
 	private readonly campaigns: CampaignService;
 	private readonly realtime: WidgetRealtime;
 	private readonly isAtTable: WidgetServiceDeps["isAtTable"];
+	private readonly onDisplayChange: (campaignId: string) => void;
 	private readonly now: () => number;
 
 	constructor(deps: WidgetServiceDeps) {
@@ -52,6 +62,7 @@ export class WidgetService {
 		this.campaigns = deps.campaigns;
 		this.realtime = deps.realtime;
 		this.isAtTable = deps.isAtTable;
+		this.onDisplayChange = deps.onDisplayChange ?? (() => {});
 		this.now = deps.now ?? Date.now;
 	}
 
@@ -68,6 +79,7 @@ export class WidgetService {
 				layouts: {
 					dm: this.layout(campaignId, "dm", ids),
 					player: this.layout(campaignId, "player", ids),
+					display: this.displayLayout(campaignId, ids),
 				},
 			};
 		}
@@ -76,6 +88,15 @@ export class WidgetService {
 			role,
 			widgets: visible.map(({ id, type, number }) => ({ id, type: type as WidgetType, number })),
 			layout: this.layout(campaignId, "player", new Set(visible.map((row) => row.id))),
+		};
+	}
+
+	/** What displays show (E8.6): widgets that are on, in their places, drawn in order. */
+	displayView(campaignId: string): DisplayView {
+		const on = this.rows(campaignId).filter((row) => row.enabled);
+		return {
+			widgets: on.map(({ id, type, number }) => ({ id, type: type as WidgetType, number })),
+			layout: this.displayLayout(campaignId, new Set(on.map((row) => row.id))),
 		};
 	}
 
@@ -108,6 +129,9 @@ export class WidgetService {
 					createdAt: this.now(),
 				})
 				.run();
+			// It appears on the display view in free space (E8.6).
+			const display = this.readDisplay(tx, campaignId);
+			this.writeLayout(tx, campaignId, "display", [...display, placeInFreeSpace(display, id)]);
 		});
 		this.logger.info({ campaignId, widgetId: id, type }, "widget.added");
 		this.changed(campaignId);
@@ -152,7 +176,8 @@ export class WidgetService {
 				.from(dashboardLayouts)
 				.where(eq(dashboardLayouts.campaignId, campaignId))
 				.all()) {
-				const layout = parseLayout(saved.layout).filter((item) => item.i !== widgetId);
+				const items = JSON.parse(saved.layout) as { i: string }[];
+				const layout = items.filter((item) => item.i !== widgetId);
 				tx.update(dashboardLayouts)
 					.set({ layout: JSON.stringify(layout) })
 					.where(
@@ -173,23 +198,55 @@ export class WidgetService {
 		layout: DashboardLayout,
 	): void {
 		this.campaigns.requireDm(campaignId, userId);
+		const kept = this.known(campaignId, layout);
+		this.writeLayout(this.db, campaignId, kind, kept);
+		this.logger.info({ campaignId, kind, panels: kept.length }, "dashboard.layout_saved");
+		this.changed(campaignId);
+	}
+
+	/** A DM saves the display view's layout (E8.6); displays follow at once. */
+	saveDisplayLayout(campaignId: string, userId: string, layout: DisplayLayout): void {
+		this.campaigns.requireDm(campaignId, userId);
+		this.writeLayout(this.db, campaignId, "display", this.known(campaignId, layout));
+		this.logger.info({ campaignId, panels: layout.length }, "display.layout_saved");
+		this.changed(campaignId);
+	}
+
+	/** Items of this campaign's widgets, each once. */
+	private known<T extends { i: string }>(campaignId: string, layout: readonly T[]): T[] {
 		const ids = new Set(this.rows(campaignId).map((row) => row.id));
 		const seen = new Set<string>();
-		const kept = layout.filter((item) => {
+		return layout.filter((item) => {
 			if (!ids.has(item.i) || seen.has(item.i)) return false;
 			seen.add(item.i);
 			return true;
 		});
-		this.db
-			.insert(dashboardLayouts)
-			.values({ campaignId, kind, layout: JSON.stringify(kept) })
+	}
+
+	private writeLayout(db: Tx, campaignId: string, kind: LayoutKind, layout: unknown[]): void {
+		const json = JSON.stringify(layout);
+		db.insert(dashboardLayouts)
+			.values({ campaignId, kind, layout: json })
 			.onConflictDoUpdate({
 				target: [dashboardLayouts.campaignId, dashboardLayouts.kind],
-				set: { layout: JSON.stringify(kept) },
+				set: { layout: json },
 			})
 			.run();
-		this.logger.info({ campaignId, kind, panels: kept.length }, "dashboard.layout_saved");
-		this.changed(campaignId);
+	}
+
+	private readDisplay(db: Tx, campaignId: string): DisplayLayout {
+		const saved = db
+			.select({ layout: dashboardLayouts.layout })
+			.from(dashboardLayouts)
+			.where(and(eq(dashboardLayouts.campaignId, campaignId), eq(dashboardLayouts.kind, "display")))
+			.get();
+		if (saved === undefined) return [];
+		const parsed = displayLayoutSchema.safeParse(JSON.parse(saved.layout));
+		return parsed.success ? parsed.data : [];
+	}
+
+	private displayLayout(campaignId: string, ids: Set<string>): DisplayLayout {
+		return this.readDisplay(this.db, campaignId).filter((item) => ids.has(item.i));
 	}
 
 	private rows(campaignId: string): Row[] {
@@ -223,6 +280,7 @@ export class WidgetService {
 
 	private changed(campaignId: string): void {
 		this.realtime.publish(topic("campaign", campaignId), WIDGETS_CHANGED, {});
+		this.onDisplayChange(campaignId);
 	}
 }
 

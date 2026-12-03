@@ -1,6 +1,7 @@
 import {
 	addWidgetRequestSchema,
 	dashboardKindSchema,
+	saveDisplayLayoutRequestSchema,
 	saveLayoutRequestSchema,
 	updateWidgetRequestSchema,
 } from "@arathos/shared";
@@ -40,6 +41,12 @@ export function widgetRoutes(deps: { widgets: WidgetService }): Hono<AppEnv> {
 		if (!kind.success) throw new AppError("common.not_found");
 		const { layout } = await readJson(c, saveLayoutRequestSchema);
 		widgets.saveLayout(campaign(c), me(c), kind.data, layout);
+		return c.body(null, 204);
+	});
+
+	routes.put("/campaigns/:campaignId/display/layout", async (c) => {
+		const { layout } = await readJson(c, saveDisplayLayoutRequestSchema);
+		widgets.saveDisplayLayout(campaign(c), me(c), layout);
 		return c.body(null, 204);
 	});
 
